@@ -149,7 +149,7 @@
 **未確認・未実装**: 実機の SDRAM（32 ビット幅・BL=8・CL=2 の仮定）、ページ 2/3 の VRAM が 0xFFFF を越える場合の挙動（エミュレータは隣接プレーンへ読み出す。本実装は 0xFFFF で折り返す）、`$FDA0` ビット割り付けの実画面確認、PLL/シリアライザ/ピン（段階 4）。
 
 ## 13. 実装 段階 4: Tang Nano 20K トップ（2026-12-06、追記）
-**matenro（/export/nas/archives/matenro/fpga/tn20k）の実機動作済みの実装を参照して v0.2 に改めた**（`rtl/tn20k/tn20k_top_v0.2.sv`、`tn20k_v0.2.cst`、`tn20k_v0.2.sdc`。ソース台帳 R16）。
+**matenro（<matenro>/fpga/tn20k）の実機動作済みの実装を参照して v0.2 に改めた**（`rtl/tn20k/tn20k_top_v0.2.sv`、`tn20k_v0.2.cst`、`tn20k_v0.2.sdc`。ソース台帳 R16）。
 - クロック: 27 MHz（ピン 4）→ rPLL1（IDIV 0・FBDIV 1・ODIV 16）= 54 MHz と位相 180 度の 54 MHz（`CLKOUTP`、`PSDA_SEL="1000"` = SDRAM クロック）、rPLL2（IDIV 2・FBDIV 13・ODIV 4）= 126 MHz → `CLKDIV /5`（`CALIB=1`）= 25.2 MHz。リセットは S1（ピン 88、押すと H）と PLL ロックをシステム・クロックに同期。
 - HDMI: `OSER10` ×3 + **`TLVDS_OBUF`**（ピン 33-40 は真の LVDS ペア。v0.1 の `ELVDS_OBUF` は誤り）。クロックのペアは pclk を直接出す（matenro 実績）。d0 = 青、d1 = 緑、d2 = 赤。
 - ピン（matenro の tn20k.cst / hdmi.cst = Sipeed 公式例）: クロック 4、S1 88、S2 87、LED 15-20（負論理）、SD（CLK 83、CMD/MOSI 82、DAT0/MISO 84、DAT3/CS 81）、HDMI 33/34（クロック）、35/36（d0）、37/38（d1）、39/40（d2）、HPD 26。内蔵 SDRAM は制約なし。**本設計での実機確認は未**。

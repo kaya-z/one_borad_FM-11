@@ -23,3 +23,9 @@ spec.md.backup
 spec.md~
 # 大きな計測出力（再生成可能）
 docs/data/*.sdf
+
+# 仕様書（ユーザー管理）は公開しない
+spec.md
+# 生成物
+__pycache__/
+*.pyc

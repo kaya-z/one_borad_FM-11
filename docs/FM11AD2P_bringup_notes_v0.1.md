@@ -2,7 +2,7 @@
 # 実機立ち上げ記録（ROM の取り違え、サブ ROM 起動待ち、デバッグ UART）
 
 ## 1. ROM の取り違え（重要）
-- `/export/nas/archives/FM-11/ROM/boot6809.rom` は **FM-11 EX 用**のブート ROM、`subsys.rom` は SUB40205831203（AD2/BS 用）だった。
+- `<ROM_DIR>/boot6809.rom` は **FM-11 EX 用**のブート ROM、`subsys.rom` は SUB40205831203（AD2/BS 用）だった。
 - **FM-11 AD2+ 用**はエミュレータ（Fm11gtk）内蔵の `src/BootRom.h`（WU11-11 V2L2120684）と `src/SubRom.h`（SUB40302841219、$B000-$FFFF の 20,480 バイト）。機種別 ROM 一覧の出典は https://haserin09.la.coocan.jp/fm1116rom.html（ユーザーの指摘）。
 - 書き出し先は `sdcard/`（非公開）: BOOT.ROM 4096 B CRC 341674C8、SUBSYSE.ROM 4096 B CRC AC2E9EC0、SUBSYS.ROM 16384 B CRC FD5FAE89。EX 版は `sdcard/_ex_old_20261207/`。
 - 影響: ローダ `loader_v0.2.asm` の期待 CRC、`tools/mksd_v0.2.sh`、`rtl/top/test/run_ldr_vl_v0.4.py`、`run_boot_vl_v0.14〜18.sh` を AD2+ 用に変更。EX 用 ROM で通した従来の試験結果（BOOT PASS など）は EX 用ブート ROM の結果であり、AD2+ の実機の結果ではない。

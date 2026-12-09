@@ -1,0 +1,104 @@
+# one_borad_FM-11 — 第三の FM-11
+
+> **実機でもない。シミュレータでもない。**
+> 富士通 FM-11 AD2+ を、FPGA 1 枚（Tang Nano 20K）の中で **ハードウェアとして再構成** する、第三の勢力。
+
+FM-11 AD2+ のメイン CPU 基板、サブ CPU（表示）基板、FDC/DMAC、HDD コントローラ、キーボード、RS232C、漢字 ROM、HDMI 出力までを 1 枚の FPGA に押し込み、F-BASIC と OS-9 を動かすプロジェクトです。
+
+- 実機のような「物理的な古い基板」は要りません。必要なのは FPGA ボード 1 枚と microSD カード、HDMI モニタだけです。
+- ソフトウェアのエミュレータのように PC の上では動きません。**ロジックが実際に 54 MHz で回り、HDMI の信号を直接出します。**
+- CPU（MC6809）も自作です。マイクロコード方式の `mc6809u` をメイン用・サブ用に 2 個載せています。
+
+```
+          実機（FM-11）            エミュレータ            ★ このプロジェクト
+  何で動く  古い基板                PC のソフトウェア        FPGA の中のロジック
+  CPU       MC6809 チップ           ソフトウェア             自作 mc6809u（RTL）
+  ディスク  フロッピー              イメージ・ファイル       microSD の FD/HD イメージ
+  表示      専用モニタ              PC のウィンドウ          HDMI 640×480
+  入力      専用キーボード          PC のキーボード          USB シリアル（ターミナルから）
+```
+
+## できること（実機で確認済み）
+
+- AD2+ のブート ROM、サブシステム ROM でブートし、F-BASIC が起動する。
+- 日本語表示（漢字 ROM をカードから SDRAM に読み込む）、グラフィック。
+- キー入力: USB シリアルからの文字、矢印、HOME、INS、CLS、PF キー、BREAK（ESC シーケンス / 生コード）。
+- OS-9 の起動（連続 11 回起動して確認）。
+- 1 MB の主記憶（SDRAM）、2HD ディスク・イメージ（SD カード上のファイル）。
+
+未確認: カナ入力、FD1/HD、RS232C の実機での通信、長時間動作、サウンドの実機確認。詳細は [docs/FM11AD2P_bringup_notes_v0.1.md](docs/FM11AD2P_bringup_notes_v0.1.md)。
+
+## 必要なもの
+
+| 項目 | 内容 |
+|---|---|
+| FPGA ボード | Sipeed **Tang Nano 20K**（GW2AR-18C、内蔵 SDRAM 64 Mbit） |
+| microSD | SDHC/SDXC、FAT32（空に初期化して使う） |
+| モニタ | HDMI（640×480@60） |
+| PC | ビットストリーム書き込み（`openFPGALoader`）とキー入力（シリアル端末、115200 8N1） |
+| **ROM とディスク・イメージ** | **このリポジトリには含まれません**（下記「ROM について」） |
+
+## ROM について（重要）
+
+FM-11 の ROM・ディスク・イメージは著作物のため、**このリポジトリには入れていません**。`.gitignore` で除外しています。ご自身で適法に入手したものを SD カードに置いてください。
+
+| SD カードのファイル | 内容 |
+|---|---|
+| `BOOT.ROM` | AD2+ のブート ROM（4 KB） |
+| `SUBSYSE.ROM` / `SUBSYS.ROM` | サブシステム ROM（4 KB / 16 KB） |
+| `ANK.ROM` | ANK フォント |
+| `KANJI.IMG` | 漢字イメージ 256 KB。東雲 16 ドットフォントから生成できる（`tools/mkkanji_v0.1.py`、`third_party/shinonome`）ので、実機の漢字 ROM は不要 |
+| `FD0.IMG` | 2HD ディスク・イメージ（標準 1,021,696 B） |
+| `FM11.CFG` | 任意。DIP スイッチ相当、200/400 ライン |
+
+ローダ（と `tools/mksd_v0.3.sh`）が ROM の CRC を照合します。EX 用と AD2+ 用は別物なので、取り違えないでください（取り違えると動きません）。
+
+## 使い方（概要）
+
+1. SD カードを FAT32 で初期化し、上の表のファイルを置く（`tools/mksd_v0.3.sh` が CRC を確認しながら書き込む）。
+2. ビットストリームを SRAM に書き込む:
+   ```sh
+   openFPGALoader -m build/<ビットストリーム>.fs
+   ```
+   ビットストリーム（`build/`）はリポジトリに含まれません。次の「ビルド」で作ってください。
+3. HDMI をつなぐ。ローダ画面で SD カードと ROM の確認が出たのち、FM-11 のブート画面になる。
+4. キーはボードの USB-UART（BL616。Linux では `/dev/serial/by-id/` の `if01`）に 115200 8N1 で送る。`tools/sendkey_v0.1.sh` で矢印や PF キーも送れる。
+
+詳しい手順と確認項目は [docs/FM11AD2P_hw_test_procedure_v0.1.md](docs/FM11AD2P_hw_test_procedure_v0.1.md)。
+
+## ビルド
+
+- 合成・配置配線: Gowin EDA（`/usr/local/IDE`）。`tools/pnr_tn20k_v0.1.sh <作業ディレクトリ> <トップ> <版>` が合成から配置配線までを行う（例: `tn20k/tn20k_top_v0.7.sv v0.7`）。
+- シミュレーション: Verilator を使う（`rtl/*/test/` と `rtl/top/test/` の `run_*.sh` / `run_*.py`）。
+- RTL は SystemVerilog / Verilog、ツールは C と Python、ローダは 6809 アセンブラ（`tools/as09_v0.1.py`）。
+
+規模の目安: 論理 約 12,800 / 20,736（62%）、BSRAM 41 / 46、システム 54 MHz。
+
+## 構成
+
+```
+rtl/subcpu/   自作 MC6809 コア（mc6809u）とマイクロコード表
+rtl/sub/      サブ CPU 系（VRAM・CRTC・漢字窓・キー入力）
+rtl/top/      メイン系トップ、ストレージ（SD）、試験
+rtl/fdc/ dmac/ mdc/ ptm/ io/   FDC(MB8877)・DMAC・HDD(MDC)・PTM(MC6840)・UART/キーボード
+rtl/sdram/    SDRAM コントローラとポート調停
+rtl/video/    テキスト/グラフィック描画、DVI(TMDS) エンコード
+rtl/tn20k/    Tang Nano 20K トップとピン/タイミング制約
+loader/       起動ローダ（6809 アセンブラ。SD から ROM を読み込む）
+tools/        アセンブラ、SD 書き込み、P&R、図の生成など
+docs/         設計書（文書管理台帳.md が目次）
+```
+
+設計文書の目次は [文書管理台帳.md](文書管理台帳.md)、ソースは [ソース台帳.md](ソース台帳.md)、ツールは [ツール台帳.md](ツール台帳.md)。図: [クロック系統図](docs/FM11AD2P_clock_tree_v0.1.png)、[ブロック図](docs/FM11AD2P_block_diagram_v0.1.png)、[SDRAM メモリマップ](docs/FM11AD2P_sdram_map_v0.1.png)。CPU の仕様は [mc6809u 仕様書](docs/FM11AD2P_mc6809u_spec_v0.1.md)。
+
+## ライセンス
+
+RTL・ツール・ローダ・文書は MIT ライセンス（自作部分）。`third_party/shinonome` は東雲フォントで、そのライセンスに従います（`third_party/shinonome/LICENSE`）。
+
+## 注意
+
+- 文書中の `<ROM_DIR>`、`<matenro>`、`<RTL-sim>` は、手元の環境のディレクトリ（ROM 置き場、参照した別プロジェクトの作業ツリー）を表すプレースホルダです。
+
+- 個人の趣味・研究のプロジェクトで、富士通株式会社とは無関係です。「FM-11」は同社の商標です。
+- ROM・ディスク・イメージの入手と利用は、各自の責任でお願いします。
+- 不具合や間違いは Issue でお知らせください。
