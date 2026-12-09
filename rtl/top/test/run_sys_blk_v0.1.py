@@ -23,7 +23,7 @@ try:
     print('extents(HD):', [l for l in open(tmp + '/ext.txt') if l.startswith('2 ')])
     vvp = tmp + '/t.vvp'
     subprocess.run(['iverilog', '-g2012', '-o', vvp, HERE + '/tb_sys_blk_v0.1.v', HERE + '/../fm11_storage_v0.1.v', HERE + '/../../loader/ldr_regs_v0.1.v',
-                    HERE + '/../../blk/blk_svc_v0.1.v', EM + '/rtl/fm11_mdc.v', EM + '/rtl/sd_spi.v'], check=True)
+                    HERE + '/../../blk/blk_svc_v0.1.v', HERE + '/../../mdc/fm11_mdc_v0.2.v', HERE + '/../../sd/sd_spi_v0.1.v'], check=True)
     r = subprocess.run(['vvp', vvp, f'+IMG={img}', f'+EXT={tmp}/ext.txt'], capture_output=True, text=True)
     print(r.stdout[-1500:]); sys.exit(0 if 'PASS' in r.stdout else 1)
 finally:

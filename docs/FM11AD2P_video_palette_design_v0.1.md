@@ -122,7 +122,7 @@
 
 ## 10. 実装 段階 1: タイミング + キャラクタ表示 + DVI エンコード（2026-12-06、追記）
 **段階の分け方**: 段階 1 = 640×480 タイミング、キャラクタ表示、RGBI→RGB、TMDS エンコード（本節）。段階 2 = キャラクタ VRAM/ANK ROM をサブ CPU とローダに接続（デュアルポート化、`$AFEE/$AFEF` の CRTC レジスタ、桁数・文字高さ・カーソル）。段階 3 = グラフィック VRAM（SDRAM ポート追加、ラインバッファ、`$AFE1〜$AFEB`、パレット `$FD98-$FD9F`、`$FDA0` マスク、OR 合成）。段階 4 = 実機用トップ（PLL 27 MHz → 25.2 MHz/126 MHz、Gowin のシリアライザ、ピン割り当て）。
-**段階 1 の内容**（`rtl/video/`、ソース台帳 R14・V17）:
+**段階 1 の内容**（`rtl/video/`、ソースコード台帳 R14・V17）:
 - `vid_text`（ピクセル・クロック動作）: 水平 800（表示 640 + FP 16 + SYNC 96 + BP 48）× 垂直 525（表示 480 + FP 10 + SYNC 2 + BP 33）。テキストは垂直 40〜439 の 400 ライン（80 桁 × 25 行、8×16）。メモリは外付けの同期読み出し（コード/アトリビュートを別配列にして同時に読む、ANK ROM は `{コード, 行}`、**LSB が左端**）。アトリビュートは bit0 = B、bit1 = R、bit2 = G、bit3 = Reverse、bit4 = Blink、bit5 = Intensity。コード `$00`/`$20` は字形なし（Reverse のときは背景だけ塗る）。Blink は約 19 フレームごとに反転（0.64 秒周期の半分に相当）。`start_addr`（CRTC R12/R13）を反映。
 - `rgbi2rgb`: エミュレータ `coltab` と同じ値（0/192/255、Intensity のみ = 96 の灰）。
 - `tmds_enc` / `dvi_tx`: DVI 1.0 の TMDS 8b→10b（DC バランス込み）。制御コードに HS/VS（青チャネルの C1:C0）。シリアライザは含まない。
@@ -149,7 +149,7 @@
 **未確認・未実装**: 実機の SDRAM（32 ビット幅・BL=8・CL=2 の仮定）、ページ 2/3 の VRAM が 0xFFFF を越える場合の挙動（エミュレータは隣接プレーンへ読み出す。本実装は 0xFFFF で折り返す）、`$FDA0` ビット割り付けの実画面確認、PLL/シリアライザ/ピン（段階 4）。
 
 ## 13. 実装 段階 4: Tang Nano 20K トップ（2026-12-06、追記）
-**matenro（<matenro>/fpga/tn20k）の実機動作済みの実装を参照して v0.2 に改めた**（`rtl/tn20k/tn20k_top_v0.2.sv`、`tn20k_v0.2.cst`、`tn20k_v0.2.sdc`。ソース台帳 R16）。
+**matenro（<matenro>/fpga/tn20k）の実機動作済みの実装を参照して v0.2 に改めた**（`rtl/tn20k/tn20k_top_v0.2.sv`、`tn20k_v0.2.cst`、`tn20k_v0.2.sdc`。ソースコード台帳 R16）。
 - クロック: 27 MHz（ピン 4）→ rPLL1（IDIV 0・FBDIV 1・ODIV 16）= 54 MHz と位相 180 度の 54 MHz（`CLKOUTP`、`PSDA_SEL="1000"` = SDRAM クロック）、rPLL2（IDIV 2・FBDIV 13・ODIV 4）= 126 MHz → `CLKDIV /5`（`CALIB=1`）= 25.2 MHz。リセットは S1（ピン 88、押すと H）と PLL ロックをシステム・クロックに同期。
 - HDMI: `OSER10` ×3 + **`TLVDS_OBUF`**（ピン 33-40 は真の LVDS ペア。v0.1 の `ELVDS_OBUF` は誤り）。クロックのペアは pclk を直接出す（matenro 実績）。d0 = 青、d1 = 緑、d2 = 赤。
 - ピン（matenro の tn20k.cst / hdmi.cst = Sipeed 公式例）: クロック 4、S1 88、S2 87、LED 15-20（負論理）、SD（CLK 83、CMD/MOSI 82、DAT0/MISO 84、DAT3/CS 81）、HDMI 33/34（クロック）、35/36（d0）、37/38（d1）、39/40（d2）、HPD 26。内蔵 SDRAM は制約なし。**本設計での実機確認は未**。

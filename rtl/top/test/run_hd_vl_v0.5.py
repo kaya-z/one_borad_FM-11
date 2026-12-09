@@ -23,7 +23,7 @@ try:
     rtl = os.path.join(ROOT, 'rtl')
     subprocess.run(['verilator', '--cc', '--exe', '--build', '-j', '8', '-O2', '--public-flat-rw', '-Wno-fatal', '-Wno-lint', '-Wno-style', '--top-module', 'fm11_main_top',
                     '-I' + rtl + '/subcpu', '-Mdir', vl, '--no-timing', '-GCE_PERIOD=27', '-GCLKS_PER_US=54', '-GFDC_FAST=1', '-GSDRAM_INIT=200'] + [os.path.join(rtl, x) for x in srcs] +
-                   [EM + '/sd_spi.v', HERE + '/tb_hd_vl_v0.3.cpp'], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                   [HERE + '/../../sd/sd_spi_v0.1.v', HERE + '/tb_hd_vl_v0.3.cpp'], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     r = subprocess.run([vl + '/Vfm11_main_top', '+ROM=' + tmp + '/hdtest.bin', '+IMG=' + img, '+EXT=' + tmp + '/ext.txt'], cwd=rtl + '/subcpu', capture_output=True, text=True, timeout=1500)
     print(r.stdout[-1500:]); sys.exit(0 if 'HD PASS' in r.stdout else 1)
 finally:

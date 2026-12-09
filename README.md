@@ -51,6 +51,8 @@ FM-11 の ROM・ディスク・イメージは著作物のため、**このリ�
 | `FD0.IMG` | 2HD ディスク・イメージ（標準 1,021,696 B） |
 | `FM11.CFG` | 任意。DIP スイッチ相当、200/400 ライン |
 
+ROM とイメージの作り方・ファイル形式は [docs/FM11AD2P_rom_image_guide_v0.1.md](docs/FM11AD2P_rom_image_guide_v0.1.md) にまとめています。
+
 ローダ（と `tools/mksd_v0.3.sh`）が ROM の CRC を照合します。EX 用と AD2+ 用は別物なので、取り違えないでください（取り違えると動きません）。
 
 ## 使い方（概要）
@@ -89,11 +91,11 @@ tools/        アセンブラ、SD 書き込み、P&R、図の生成など
 docs/         設計書（文書管理台帳.md が目次）
 ```
 
-設計文書の目次は [文書管理台帳.md](文書管理台帳.md)、ソースは [ソース台帳.md](ソース台帳.md)、ツールは [ツール台帳.md](ツール台帳.md)。図: [クロック系統図](docs/FM11AD2P_clock_tree_v0.1.png)、[ブロック図](docs/FM11AD2P_block_diagram_v0.1.png)、[SDRAM メモリマップ](docs/FM11AD2P_sdram_map_v0.1.png)。CPU の仕様は [mc6809u 仕様書](docs/FM11AD2P_mc6809u_spec_v0.1.md)。
+設計文書の目次は [文書管理台帳.md](文書管理台帳.md)、ソースは [ソースコード台帳.md](ソースコード台帳.md)、ツールは [ツール台帳.md](ツール台帳.md)。図: [クロック系統図](docs/FM11AD2P_clock_tree_v0.1.png)、[ブロック図](docs/FM11AD2P_block_diagram_v0.1.png)、[SDRAM メモリマップ](docs/FM11AD2P_sdram_map_v0.1.png)。CPU の仕様は [mc6809u 仕様書](docs/FM11AD2P_mc6809u_spec_v0.1.md)。
 
 ## ライセンス
 
-RTL・ツール・ローダ・文書は MIT ライセンス（自作部分）。`third_party/shinonome` は東雲フォントで、そのライセンスに従います（`third_party/shinonome/LICENSE`）。
+RTL・ツール・ローダ・文書は、すべて著作権者 Shin'ichi KAYANUMA による MIT ライセンス（`LICENSE`）。FDC/MDC/SD の RTL の一部は著者自身の Fm11gtk（オリジナル）に由来し、`rtl/sd/sd_spi_v0.1.v` として取り込み済み（外部パス依存なし）。`third_party/shinonome` は東雲フォントで、そのライセンスに従います（`third_party/shinonome/LICENSE`）。
 
 ## 注意
 

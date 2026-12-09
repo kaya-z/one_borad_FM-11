@@ -7,7 +7,7 @@ rm -rf $D; mkdir -p $D; cp $R/subcpu/*.hex $D/; cd $D || exit 1
 SRCS=${SRCS:-"top/fm11_main_top_v0.27.v top/fm11_storage_v0.2.v subcpu/mc6809u_v0.5.v sub/fm11_sub_v0.10.v loader/ldr_regs_v0.2.v blk/blk_svc_v0.2.v fdc/fdc_pos_v0.1.v fdc/fdc_mb8877_v0.3.v dmac/dmac_v0.2.v mdc/fm11_mdc_v0.2.v io/uart_rx_v0.1.sv io/uart_tx_v0.1.sv io/beep_i2s_v0.1.sv io/dbg_pc_tx_v0.7.sv io/kbd_decode_v0.1.sv io/fm11_kbd_v0.5.sv io/i8251_v0.1.sv sdram/sdram_ctrl_v0.5.sv sdram/sdram_ports_v0.4.sv ptm/ptm6840_v0.2.sv video/fm11_video_v0.3.sv video/tmds_enc_v0.1.sv video/vid_text_v0.3.sv"}
 { echo "set_device GW2AR-LV18QN88C8/I7 -name GW2AR-18C"; echo "add_file -type verilog $R/$TOP"
 for f in $SRCS; do echo "add_file -type verilog $R/$f"; done
-echo "add_file -type verilog /export/nas/archives/FM-11/emulator/Fm11gtk/fpga/rtl/sd_spi.v"
+echo "add_file -type verilog $R/sd/sd_spi_v0.1.v"
 echo "add_file -type cst $R/tn20k/tn20k_${CV:-$V}.cst"; echo "add_file -type sdc $R/tn20k/tn20k_$V.sdc"
 echo "set_option -top_module tn20k_top"; echo "set_option -verilog_std sysv2017"; echo "set_option -output_base_name fm11"
 echo "set_option -rw_check_on_ram 1"; echo "set_option -place_option 1"; echo "set_option -route_option 1"; echo "set_option -gen_text_timing_rpt 1"
