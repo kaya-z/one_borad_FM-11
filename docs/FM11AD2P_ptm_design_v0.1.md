@@ -1,7 +1,7 @@
 <!-- FM11AD2P_ptm_design_v0.1.md  版: 0.1  作成: 2026-12-06  状態: 詳細設計（PTM = MC6840 プログラマブル・タイマ）-->
 # PTM（MC6840）詳細設計 v0.1（ワンボード FM-11 AD2+）
 
-親文書: [資源見積り](FM11AD2P_resource_estimate_v0.1.md) §6（「PTM の詳細設計がまだ無い」）、[削減策](FM11AD2P_reduction_design_v0.1.md) §5、[バス調停](FM11AD2P_bus_arbitration_design_v0.1.md)、[キーボード/UART](FM11AD2P_keyboard_uart_design_v0.1.md) §2（`$FD02`/`$FD03`）。
+親文書: [資源見積り](FM11AD2P_resource_estimate_v0.1.md) §6（「PTM の詳細設計がまだ無い」）、[削減策](FM11AD2P_reduction_design_v0.1.md) §5、[バス調停](old/FM11AD2P_bus_arbitration_design_v0.1.md)、[キーボード/UART](old/FM11AD2P_keyboard_uart_design_v0.1.md) §2（`$FD02`/`$FD03`）。
 目的: メイン基板の MC6840（実機の M29 = MB8873H）を、FPGA 内の小さなモジュール `ptm6840` として置き換える。
 
 出典の凡例: 【回路図】= Application note（`docs/FM-7,11Application note.pdf`）の PDF 256（メイン基板・RS-232C 部）と PDF 257（メイン基板・プログラマブル・タイマ部）。【表】= 同 PDF 225（FM-11 ハード仕様 表 1: I/O マップ）。【エミュレータ】= `Fm11gtk/src/MainCpu.cpp` の `Fm11PTM()`、`Fm11IRQ()`、`BeepSound()`。【ブート ROM】= `ROM/boot6809.rom` の逆アセンブル。【データシート（記憶）】= MC6840 の一般知識（**手元にデータシートが無く、未確認**。§8 に一覧）。

@@ -1,7 +1,7 @@
 <!-- FM11AD2P_bus_arbitration_design_v0.2.md  版: 0.2  作成: 2026-12-06  状態: 詳細設計（v0.1 からの差分改版）-->
 # バス調停・メイン/サブ連携 詳細設計 v0.2（ワンボード FM-11 AD2+）
 
-親文書: [v0.1](FM11AD2P_bus_arbitration_design_v0.1.md)（**変わらない部分は v0.1 を正とする**: §1 範囲、§3 メインのバスマスタ、§3.1 SDRAM 優先順位、§4 メイン/サブ・インタフェース、§5 サブ割り込み、§6 信号対応表）、[サブ CPU 自作コア設計](FM11AD2P_subcpu_core_design_v0.1.md)、[PTM 設計](FM11AD2P_ptm_design_v0.1.md)。
+親文書: [v0.1](FM11AD2P_bus_arbitration_design_v0.1.md)（**変わらない部分は v0.1 を正とする**: §1 範囲、§3 メインのバスマスタ、§3.1 SDRAM 優先順位、§4 メイン/サブ・インタフェース、§5 サブ割り込み、§6 信号対応表）、[サブ CPU 自作コア設計](FM11AD2P_subcpu_core_design_v0.1.md)、[PTM 設計](../FM11AD2P_ptm_design_v0.1.md)。
 改版の理由: ①メイン CPU `mc6809i` が **E と Q をクロック入力として使う**（`always @(negedge E)`, `negedge Q`）ため、v0.1 §2 の「クロックイネーブル方式」では組めない。②サブ CPU は**自作コア**（`mc6809u`、`ce` 方式）に決まった。
 
 ## 1. システムクロックと E/Q（v0.1 §2 の置き換え）

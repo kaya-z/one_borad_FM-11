@@ -1,7 +1,7 @@
 <!-- FM11AD2P_kanji_board_design_v0.1.md  版: 0.1  作成: 2026-12-06  状態: 詳細設計（漢字ボード）-->
 # 漢字ボード 詳細設計 v0.1（ワンボード FM-11 AD2+）
 
-親文書: [FM11AD2P_onebd_feasibility_v0.2.md](FM11AD2P_onebd_feasibility_v0.2.md)（決定事項は §26、訂正は §27）。
+親文書: [FM11AD2P_onebd_feasibility_v0.2.md](../FM11AD2P_onebd_feasibility_v0.2.md)（決定事項は §26、訂正は §27）。
 
 ## 1. 確定した事実（実機の仕様）
 

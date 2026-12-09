@@ -1,7 +1,7 @@
 <!-- FM11AD2P_keyboard_uart_design_v0.2.md  版: 0.2  作成: 2026-12-06  状態: 実装済み（v0.1 からの差分）-->
 # キーボード / RS232C / 漢字 ROM 実装メモ v0.2（ワンボード FM-11 AD2+）
 
-v0.1（[FM11AD2P_keyboard_uart_design_v0.1.md](FM11AD2P_keyboard_uart_design_v0.1.md)）の設計を実装した結果と、実装時に確定・訂正した点。変わらない部分は v0.1 を参照。漢字ボードは [kanji_board_design_v0.2](FM11AD2P_kanji_board_design_v0.2.md)。
+v0.1（[old/FM11AD2P_keyboard_uart_design_v0.1.md](old/FM11AD2P_keyboard_uart_design_v0.1.md)）の設計を実装した結果と、実装時に確定・訂正した点。変わらない部分は v0.1 を参照。漢字ボードは [kanji_board_design_v0.2](FM11AD2P_kanji_board_design_v0.2.md)。
 
 ## 1. 実装モジュール（rtl/io/）
 | モジュール | 内容 |

@@ -1,7 +1,7 @@
 <!-- FM11AD2P_bus_arbitration_design_v0.3.md  版: 0.3  作成: 2026-12-06  状態: 詳細設計（v0.1/v0.2 からの差分改版。サブシステム側の実装と結果）-->
 # バス調停・メイン/サブ連携 詳細設計 v0.3（ワンボード FM-11 AD2+）
 
-親文書: [v0.1](FM11AD2P_bus_arbitration_design_v0.1.md)、[v0.2](FM11AD2P_bus_arbitration_design_v0.2.md)。**変わらない部分は v0.1/v0.2 を正とする**。本版は、実装（`rtl/sub/fm11_sub_v0.1.v`、`rtl/top/fm11_main_top_v0.6.v`）で確定した事項と、v0.1 との食い違いの扱いを記す。
+親文書: [v0.1](old/FM11AD2P_bus_arbitration_design_v0.1.md)、[v0.2](old/FM11AD2P_bus_arbitration_design_v0.2.md)。**変わらない部分は v0.1/v0.2 を正とする**。本版は、実装（`rtl/sub/fm11_sub_v0.1.v`、`rtl/top/fm11_main_top_v0.6.v`）で確定した事項と、v0.1 との食い違いの扱いを記す。
 **仕様の基準はエミュレータ**（`emulator/Fm11gtk/src/SubCpu.cpp`、`MainCpu.cpp`）。実機の回路図・資料との食い違いは §5 に挙げる。
 
 ## 1. クロックの変更（v0.2 §1 の置き換え）

@@ -1,7 +1,7 @@
 <!-- FM11AD2P_boot_loader_design_v0.1.md  版: 0.1  作成: 2026-12-06  状態: 詳細設計（起動シーケンス・ROM ローダ）-->
 # 起動 / ROM ローダ 詳細設計 v0.1（ワンボード FM-11 AD2+）
 
-親文書: [検討書 v0.2](FM11AD2P_onebd_feasibility_v0.2.md)（§29 の訂正を含む）、[FDC+DMAC+SD 設計 v0.2](FM11AD2P_fdc_dmac_sd_design_v0.2.md) §5、[漢字ボード設計 v0.2](FM11AD2P_kanji_board_design_v0.2.md)、[映像設計](FM11AD2P_video_palette_design_v0.1.md)。
+親文書: [検討書 v0.2](../FM11AD2P_onebd_feasibility_v0.2.md)（§29 の訂正を含む）、[FDC+DMAC+SD 設計 v0.2](FM11AD2P_fdc_dmac_sd_design_v0.2.md) §5、[漢字ボード設計 v0.2](../FM11AD2P_kanji_board_design_v0.2.md)、[映像設計](../FM11AD2P_video_palette_design_v0.1.md)。
 spec.md の要求: **実機の ROM は着脱可能にし、公開するソースに含めない**。
 
 出典の凡例: 【実測】= ROM ファイルを直接調べた結果、【エミュレータ】= `Fm11gtk`、【推定】= 裏付けなし、【未検証】= ボード仕様の確認なし。

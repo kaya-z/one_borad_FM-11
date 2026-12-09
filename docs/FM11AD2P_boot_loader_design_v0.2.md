@@ -3,7 +3,7 @@
 
 **v0.1 からの変更（v0.2）**: [資源削減策 設計](FM11AD2P_reduction_design_v0.1.md) の決定（A2、2026-12-06）に従い、**FAT32 の解釈・ROM の読み込み・設定ファイルの解析・診断表示を、ハードウェア（`loader.v` `crc32.v` `cfg_regs.v` `diag_screen.v`）から、起動時にメイン CPU で動く 6809 のローダ・プログラムに移した**。ROM の置き場所・ファイル名・CRC 表・公開物の運用（v0.1 §1、§6）は変わらない（v0.1 を参照）。このファイルでは変わる部分（§1〜§6）だけを書く。
 
-親文書: [検討書 v0.2](FM11AD2P_onebd_feasibility_v0.2.md)（§29 を含む）、[FDC+DMAC+SD 設計 v0.2](FM11AD2P_fdc_dmac_sd_design_v0.2.md) §5、[ローダ設計 v0.1](FM11AD2P_boot_loader_design_v0.1.md)。
+親文書: [検討書 v0.2](FM11AD2P_onebd_feasibility_v0.2.md)（§29 を含む）、[FDC+DMAC+SD 設計 v0.2](old/FM11AD2P_fdc_dmac_sd_design_v0.2.md) §5、[ローダ設計 v0.1](old/FM11AD2P_boot_loader_design_v0.1.md)。
 
 出典の凡例: 【実測】= Gowin EDA の合成、【推定】= 裏付けなし、【未検証】= ボード仕様の確認なし。
 
@@ -107,4 +107,4 @@
 - メイン CPU が 2 つの状態（ローダ・モード/通常）を持つので、**ローダ・モード中の `mc6809i` の E/Q** をどう扱うか（通常と同じ生成器で、WAIT なしの 2.016MHz でよいか）。
 - サブ CPU のコアを変えた場合（削減設計 §3）の、ローダ・モードでのリセット保持の方法。
 - SD カードの差し替え（ホットスワップ）はしない（コールドリセット）。
-- ほかの未決は [v0.1 §9](FM11AD2P_boot_loader_design_v0.1.md) を参照（サブ ROM の版は決定済み、キャラクタ ROM の出自、リセット直後の `$FFFE/$FFFF` の仕組み、ボードのボタン・LED・SDRAM 容量）。
+- ほかの未決は [v0.1 §9](old/FM11AD2P_boot_loader_design_v0.1.md) を参照（サブ ROM の版は決定済み、キャラクタ ROM の出自、リセット直後の `$FFFE/$FFFF` の仕組み、ボードのボタン・LED・SDRAM 容量）。

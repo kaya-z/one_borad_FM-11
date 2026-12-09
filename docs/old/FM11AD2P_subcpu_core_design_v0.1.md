@@ -1,7 +1,7 @@
 <!-- FM11AD2P_subcpu_core_design_v0.1.md  版: 0.1  作成: 2026-12-06  状態: 設計（RTL 未着手）-->
 # サブ CPU 自作コア 設計 v0.1（マイクロコード方式 MC6809、MIT）
 
-親文書: [サブ CPU コア候補調査](FM11AD2P_subcpu_core_survey_v0.1.md) §3 案 1、[資源削減策](FM11AD2P_reduction_design_v0.1.md)、[バス調停](FM11AD2P_bus_arbitration_design_v0.1.md)。
+親文書: [サブ CPU コア候補調査](../FM11AD2P_subcpu_core_survey_v0.1.md) §3 案 1、[資源削減策](../FM11AD2P_reduction_design_v0.1.md)、[バス調停](FM11AD2P_bus_arbitration_design_v0.1.md)。
 ユーザー指示: 「自作コアを作る」（2026-12-06）。**RTL 実装の着手は本書の確認後**。
 
 ## 1. 目標

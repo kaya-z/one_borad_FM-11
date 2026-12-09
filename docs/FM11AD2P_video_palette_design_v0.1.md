@@ -1,7 +1,7 @@
 <!-- FM11AD2P_video_palette_design_v0.1.md  版: 0.1  作成: 2026-12-06  状態: 詳細設計（映像・パレット・HDMI 出力）-->
 # 映像・パレット 詳細設計 v0.1（ワンボード FM-11 AD2+）
 
-親文書: [検討書 v0.2](FM11AD2P_onebd_feasibility_v0.2.md) §12・§18・§19・§21.3・§23.1/23.2、[バス調停設計](FM11AD2P_bus_arbitration_design_v0.1.md)。
+親文書: [検討書 v0.2](FM11AD2P_onebd_feasibility_v0.2.md) §12・§18・§19・§21.3・§23.1/23.2、[バス調停設計](old/FM11AD2P_bus_arbitration_design_v0.1.md)。
 決定事項（検討書 §26）: 400 ライン・2 ページ・RGBI（3 プレーン + 8×4bit パレット）、HDMI は固定 640×480 タイミング。
 
 出典の凡例: 【資料】= Application note / CRTIF.pdf、【回路図】= 印刷 p.266〜277、【エミュレータ】= `Fm11gtk`（`SubCpu.cpp`、`main.cpp` の Render、`MainCpu.cpp`）、【推定】= 裏付けなし。

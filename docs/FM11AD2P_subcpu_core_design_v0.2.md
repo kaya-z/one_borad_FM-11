@@ -1,7 +1,7 @@
 <!-- FM11AD2P_subcpu_core_design_v0.2.md  版: 0.2  作成: 2026-12-09  状態: 実装・実機確認済み（v0.1 からの差分と最終形）  ライセンス: MIT -->
 # 自作 MC6809 コア（mc6809u）設計 v0.2
 
-v0.1（[FM11AD2P_subcpu_core_design_v0.1.md](FM11AD2P_subcpu_core_design_v0.1.md)）からの改版。目標・方式・生成ツールなど変わらない部分は v0.1 を参照。端子・バス・プロトコル・割り込み/HALT の仕様は [FM11AD2P_mc6809u_spec_v0.1.md](FM11AD2P_mc6809u_spec_v0.1.md)。
+v0.1（[old/FM11AD2P_subcpu_core_design_v0.1.md](old/FM11AD2P_subcpu_core_design_v0.1.md)）からの改版。目標・方式・生成ツールなど変わらない部分は v0.1 を参照。端子・バス・プロトコル・割り込み/HALT の仕様は [FM11AD2P_mc6809u_spec_v0.1.md](FM11AD2P_mc6809u_spec_v0.1.md)。
 
 ## 1. v0.1 からの変更点
 | 項目 | v0.1（〜2026-12-06） | v0.2（2026-12-09） |

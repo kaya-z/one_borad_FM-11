@@ -1,7 +1,7 @@
 <!-- FM11AD2P_keyboard_uart_design_v0.1.md  版: 0.1  作成: 2026-12-06  状態: 詳細設計（キーボード I/F・RS232C）-->
 # キーボード / UART 詳細設計 v0.1（ワンボード FM-11 AD2+）
 
-親文書: [検討書 v0.2](FM11AD2P_onebd_feasibility_v0.2.md) §14・§15・§22.3、[バス調停設計](FM11AD2P_bus_arbitration_design_v0.1.md) §5。
+親文書: [検討書 v0.2](../FM11AD2P_onebd_feasibility_v0.2.md) §14・§15・§22.3、[バス調停設計](FM11AD2P_bus_arbitration_design_v0.1.md) §5。
 spec.md: 「キーボード I/F: USB シリアルで代用する」「RS232C I/F: TTL レベルで良い」。決定（検討書 §26）: 入力は ASCII + CTRL、RS232C は標準の COM0（i8251、`$FD06/$FD07`）の TX/RX のみ、RTC なし。
 
 出典の凡例: 【エミュレータ】= `Fm11gtk` の `SubCpu.cpp`（`GetKeyCode`、`SetKeyCode`、`$AFE4/$AFEC/$AFED`）・`MainCpu.cpp`（`$FD00-$FD03`、`Fm11IRQ`、`Fm11EIRQ`）・`Rs232.cpp`（`Fm11RS232C`）・`KeyCode.h`、【検討書】= 同 §22.3、【推定】= 裏付けなし、【未検証】= ボード・LSI の仕様を確認していない。

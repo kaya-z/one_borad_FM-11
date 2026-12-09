@@ -1,7 +1,7 @@
 <!-- FM11AD2P_bus_arbitration_design_v0.1.md  版: 0.1  作成: 2026-12-06  状態: 詳細設計（バス調停・メイン/サブ連携）-->
 # バス調停・メイン/サブ連携 詳細設計 v0.1（ワンボード FM-11 AD2+）
 
-親文書: [検討書 v0.2](FM11AD2P_onebd_feasibility_v0.2.md)（決定事項 §26、訂正 §27）、[漢字ボード詳細設計](FM11AD2P_kanji_board_design_v0.1.md)。
+親文書: [検討書 v0.2](../FM11AD2P_onebd_feasibility_v0.2.md)（決定事項 §26、訂正 §27）、[漢字ボード詳細設計](FM11AD2P_kanji_board_design_v0.1.md)。
 
 出典の凡例: 【回路図】= Application note の回路図（印刷ページ: 252 割り込み/CPU制御、257 サブCPU・ROM、258 S-RAM、264 サブレジスタ、281 6809 CPU ボードのクロック/システム制御）、【資料】= 同ハード仕様の本文、【エミュレータ】= `Fm11gtk`、【推定】= 裏付けなし。
 
