@@ -1,0 +1,5 @@
+#!/bin/sh
+# run_sdram_vl_v0.2.sh  版: 0.2  作成: 2026-12-06  SDRAM コントローラ + ポートの Verilator 試験
+D=$(cd "$(dirname "$0")" && pwd); W=$(mktemp -d) || exit 1
+verilator --cc --exe --build -j 8 -O2 -Wno-fatal -Wno-lint -Wno-style --top-module sdram_tb_top -Mdir "$W" --no-timing "$D/../sdram_ctrl_v0.2.sv" "$D/../sdram_ports_v0.2.sv" "$D/sdram_tb_top_v0.2.sv" "$D/tb_sdram_vl_v0.2.cpp" > "$W/build.log" 2>&1 || { tail -20 "$W/build.log"; rm -rf "$W"; exit 1; }
+"$W/Vsdram_tb_top"; r=$?; rm -rf "$W"; exit $r

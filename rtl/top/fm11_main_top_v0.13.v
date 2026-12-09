@@ -1,0 +1,239 @@
+// v0.13: グラフィック（段階 3）。sdram_ports/ctrl v0.3（VRAM 用 g_* と映像 8 ワード・バースト v_*）、fm11_sub v0.5（VRAM 窓）、fm11_video v0.2（グラフィック + パレット合成）、パレット $FD98-$FD9F と表示許可 $FDA0 を追加。
+// v0.12: 映像（fm11_video: キャラクタ表示 + DVI エンコード）を接続。サブ v0.4 のキャラクタ VRAM 表示側ポートと CRTC レジスタを使い、ANK ROM はローダ窓 4 で書く。pclk = ピクセル・クロック（25.2 MHz 相当。PLL は上位）。
+// v0.11: 割り込み配線（$FD02 マスク、$FD03 要因 = PTM/DMA/EIRQ/キーボード、$FD2C のマスク、メイン CPU の IRQ = $FD03 != 0、FIRQ = main_firq）とブザー（beep | PTM O1 & $FD03 bit7）。
+// v0.10: PTM（ptm6840、$FD38-$FD3F）を接続。ptm_irq_o は IRQ8 候補（$FD02 bit4 のマスクと IRQ 配線は別項）、ptm_o1 はブザー源（$FD03 bit7 とのゲートは別項）。
+// v0.9: SDRAM コントローラ（sdram_ports + sdram_ctrl）を内蔵。メイン RAM・サブ ROM・ローダ書き込みを SDRAM に接続し、SDRAM ピンを出す。
+// v0.8: サブ ROM を SDRAM 側へ（fm11_sub v0.3）。ローダ書き込み win_*_o と読み出し要求 rq_* を外へ出す。
+// fm11_main_top_v0.6.v  版: 0.6  作成: 2026-12-06  ライセンス: MIT
+// v0.6: サブシステム（fm11_sub: サブ CPU + サブ RAM/ROM + $AFxx I/O + 共有 RAM 128 B + $FD04/$FD05/$FD20-22）を接続。共有 RAM $FC80-$FCFF はサブと共有。メインの FIRQ（main_firq）は出力のみ（結線は別項）。
+// v0.5: MDC（fm11_mdc、HD0）を接続。$FDC0-$FDC3/$FD2C のバス・サイクル生成と、DMAC ch2 へのグルー（読み出しは 1 バイト先読み、書き込みは dack_wr で busack を生成）。mdc_irq を出力。
+// v0.4: システム・クロックを 54 MHz に変更（CE_PERIOD = 27 → E = 2.000 MHz、CLKS_PER_US = 54）。CPU 側の論理は v0.3 と同じ。
+// v0.3: MMR（$FD80-$FD8F、セット = $FD90[3:0]、有効 = $FD93 bit7）と $7C00 窓（$FD93 bit6、$FD91/$FD92）を実装。ブート ROM の RAM 試験が MMR を使う（エミュレータ GetMemByte0/SetMemByte と同じ）。ブート ROM 有効中の $5xxx 書き込みは無視。
+// v0.2: ブート ROM / 共有 RAM を BSRAM、I/O レジスタを分散 RAM に推論できる形へ（リセット・ループと非同期リセット内の配列アクセスを除去。v0.1 の合成は論理 14,734）
+// メイン CPU 側の結合（ブート確認用の最小構成）: CPU + アドレス・デコード + ブート ROM + $FC00-$FFFF 共有 RAM + I/O レジスタ + FDC + DMAC + ストレージ部。
+//  CPU は、ここでは自作コア mc6809u（ce 方式）を使う。メイン CPU を mc6809i（E/Q 駆動、第三者コード）にするかは未決（ソースがこの環境に無い）。
+//  メモリ（物理 1 MB）は外部ポート mem_*（要求/応答）。SDRAM コントローラを接続する想定（試験ではモデル）。
+//  未接続: サブ CPU・共有 RAM、MDC（ch2 のバス・グルー）、MMR（$FD80-$FD90 は単なる RAM）、PTM、映像、キーボード、RS232C。
+//  メモリ・マップ（エミュレータ MainCpu.cpp の GetMemByte0 と同じ。MMR 無効時）:
+//   $0000-$4FFF,$6000-$FBFF = RAM / $5000-$5FFF = ブート ROM（$FD93 bit0 = 0 の間）、そうでなければ RAM / $FC00-$FFFF = 共有 RAM（アドレス[11:0]）、$FD00-$FDFF = I/O
+`timescale 1ns/1ps
+module fm11_main_top #(parameter CE_PERIOD = 27, parameter FDC_FAST = 1, parameter CLKS_PER_US = 54, parameter SDRAM_INIT = 10800,
+    parameter UCODE_FILE = "ucode_v0.1.hex", parameter ENTRY_FILE = "entry_v0.1.hex", parameter ROUTES_FILE = "routes_v0.1.hex")(
+    input  wire clk, input wire rst_n,
+    input  wire [7:0] dip,                    // $FD23（BootDrv: ブート順/ドライブ。0 = 有効）
+    // 外部メモリ（物理 1 MB）
+    // SDRAM ピン（dq は分離。トップ階層で三状態にする）
+    output wire sd_cke, sd_cs_n, sd_ras_n, sd_cas_n, sd_we_n, output wire [1:0] sd_ba, output wire [10:0] sd_a, output wire [3:0] sd_dqm,
+    output wire [31:0] sd_dq_o, output wire sd_dq_oe, input wire [31:0] sd_dq_i, output wire sdram_ready, output wire w_overrun,
+    // ローダ窓/SD（ストレージ部）
+    input  wire ld_sel, input wire ld_we, input wire [7:0] ld_addr, input wire [7:0] ld_din, output wire [7:0] ld_dout,
+    output wire sck, output wire mosi, input wire miso, output wire cs_n,
+    output wire ldr_done, output wire [7:0] ldr_status, output wire mdc_irq, output wire ptm_irq_o, output wire ptm_o1, output wire buzzer, input wire kbd_irq,
+    input wire pclk, output wire [9:0] tmds_b, tmds_g, tmds_r, output wire vid_hs, vid_vs, vid_de, output wire vid_frame, output wire main_firq, output wire beep, output wire [15:0] sub_pc, output wire sub_unimpl,
+    // サブ ROM（SDRAM 側）: ローダ書き込み（win_*）と、サブ CPU の読み出し要求（rq_*）。SDRAM アービタへ接続する
+    // 観測
+    output wire [15:0] cpu_pc, output wire cpu_unimpl);
+
+    // ---------------- サブシステム ----------------
+    // 前方参照を避けるため、ここで宣言する（v0.13: 暗黙宣言の警告対策）
+    reg cpu_we_io, cpu_re_io; reg [7:0] io_a; reg [7:0] io_d; reg io_rw;
+    reg ce; reg [7:0] cpu_din; wire [15:0] addr; wire [7:0] dout; wire rw, vma, lic, bs, ba, busy, unimpl;
+    wire [7:0] sub_q; wire sub_msel; wire [7:0] shb_rd; reg shr_we;
+    wire [2:0] win_sel; wire win_we; wire [17:0] win_addr; wire [7:0] win_data;
+    reg mem_req, mem_we; reg [19:0] mem_addr; reg [7:0] mem_wdata; wire mem_ack; wire [7:0] mem_rdata;
+    wire rq_req; wire [14:0] rq_a; wire rq_ack; wire [7:0] rq_d;
+    wire c_req, c_we, c_ack; wire [22:0] c_addr; wire [7:0] c_wdata, c_rdata;
+    wire c_burst, c_rvalid, c_w32; wire [3:0] c_be; wire [31:0] c_wdata32, c_rdata32;
+    wire g_req, g_we, g_ack; wire [15:0] g_wa; wire [2:0] g_be; wire [23:0] g_wd, g_rd;
+    wire v_req, v_ack, v_valid; wire [15:0] v_wa; wire [23:0] v_rd; wire [14:0] gvd_ad; wire [7:0] gopt;
+    reg [3:0] pal [0:7]; reg [7:0] r_a0; integer pi;
+    sdram_ports sdp(.clk(clk), .rst_n(rst_n), .m_req(mem_req), .m_we(mem_we), .m_addr(mem_addr), .m_wdata(mem_wdata), .m_ack(mem_ack), .m_rdata(mem_rdata),
+        .rq_req(rq_req), .rq_a(rq_a), .rq_ack(rq_ack), .rq_d(rq_d),
+        .g_req(g_req), .g_we(g_we), .g_wa(g_wa), .g_be(g_be), .g_wd(g_wd), .g_ack(g_ack), .g_rd(g_rd), .v_req(v_req), .v_wa(v_wa), .v_ack(v_ack), .v_valid(v_valid), .v_rd(v_rd), .c_rvalid(c_rvalid), .c_burst(c_burst),
+        .c_w32(c_w32), .c_be(c_be), .c_wdata32(c_wdata32), .c_rdata32(c_rdata32), .w_we(win_we), .w_sel(win_sel), .w_addr(win_addr), .w_data(win_data), .w_overrun(w_overrun),
+        .c_req(c_req), .c_we(c_we), .c_addr(c_addr), .c_wdata(c_wdata), .c_ack(c_ack), .c_rdata(c_rdata), .c_ready(sdram_ready));
+    sdram_ctrl #(.INIT_CLKS(SDRAM_INIT)) sdc(.clk(clk), .rst_n(rst_n), .req(c_req), .we(c_we), .addr(c_addr), .wdata(c_wdata), .burst(c_burst), .rvalid(c_rvalid), .w32(c_w32), .be(c_be), .wdata32(c_wdata32), .rdata32(c_rdata32), .ack(c_ack), .rdata(c_rdata), .ready(sdram_ready),
+        .sd_cke(sd_cke), .sd_cs_n(sd_cs_n), .sd_ras_n(sd_ras_n), .sd_cas_n(sd_cas_n), .sd_we_n(sd_we_n), .sd_ba(sd_ba), .sd_a(sd_a), .sd_dqm(sd_dqm), .sd_dq_o(sd_dq_o), .sd_dq_oe(sd_dq_oe), .sd_dq_i(sd_dq_i));
+    wire [10:0] cv_a; wire [7:0] cv_code, cv_attr; wire [7:0] c_r1, c_r6, c_r10, c_r11, c_r12, c_r13, c_r14, c_r15; wire c_e0b5;
+    fm11_video video(.clk(clk), .pclk(pclk), .rst_n(rst_n), .ank_we(win_we && win_sel == 3'd4), .ank_wa(win_addr[11:0]), .ank_wd(win_data), .gvd_ad(gvd_ad), .gopt(gopt), .pal({pal[7], pal[6], pal[5], pal[4], pal[3], pal[2], pal[1], pal[0]}), .a0(r_a0), .v_req(v_req), .v_wa(v_wa), .v_ack(v_ack), .v_valid(v_valid), .v_rd(v_rd),
+        .c_r1(c_r1), .c_r6(c_r6), .c_r10(c_r10), .c_r11(c_r11), .c_r12(c_r12), .c_r13(c_r13), .c_r14(c_r14), .c_r15(c_r15), .c_e0b5(c_e0b5),
+        .cv_a(cv_a), .cv_code(cv_code), .cv_attr(cv_attr), .tmds_b(tmds_b), .tmds_g(tmds_g), .tmds_r(tmds_r), .vid_hs(vid_hs), .vid_vs(vid_vs), .vid_de(vid_de), .frame_start(vid_frame));
+    fm11_sub #(.SUB_CE(27), .NMI_CLKS(1080000)) sub(.clk(clk), .rst_n(rst_n), .rq_req(rq_req), .rq_a(rq_a), .rq_ack(rq_ack), .rq_d(rq_d),
+        .g_req(g_req), .g_we(g_we), .g_wa(g_wa), .g_be(g_be), .g_wd(g_wd), .g_ack(g_ack), .g_rd(g_rd), .gvd_ad(gvd_ad), .gopt(gopt),
+        .m_we(cpu_we_io), .m_re(cpu_re_io), .m_a(io_a), .m_d(io_d), .m_q(sub_q), .m_sel(sub_msel), .main_firq(main_firq),
+        .sh_a(addr[6:0]), .sh_we(shr_we), .sh_wd(dout), .sh_rd(shb_rd), .mode400(1'b0), .beep(beep), .sub_pc(sub_pc), .sub_unimpl(sub_unimpl),
+        .vclk(pclk), .cv_a(cv_a), .cv_code(cv_code), .cv_attr(cv_attr), .crtc_r1(c_r1), .crtc_r6(c_r6), .crtc_r10(c_r10), .crtc_r11(c_r11), .crtc_r12(c_r12), .crtc_r13(c_r13), .crtc_r14(c_r14), .crtc_r15(c_r15), .e0b5(c_e0b5));
+    // ---------------- MDC（HD0）----------------
+    wire m_sd_req, m_sd_wr, m_sd_done, m_sd_err, m_bb_we, m_media_ok; wire [31:0] m_sd_lba, m_img_sectors; wire [7:0] m_bb_addr, m_bb_din, m_bb_dout;
+    // ---------------- ストレージ ----------------
+    wire [71:0] cfg_flat; wire [7:0] fd0_type, fd1_type, hd_type;
+    wire b_req, b_wr, b_done, b_err; wire [1:0] b_file; wire [31:0] b_off; wire [10:0] b_len; wire [9:0] b_buf_addr; wire [7:0] b_buf_wdata, b_buf_rdata; wire b_buf_we;
+    wire sd_ready;
+    fm11_storage #(.DIV_INIT(8), .DIV_FAST(2)) st(.clk(clk), .rst_n(rst_n), .ld_sel(ld_sel), .ld_we(ld_we), .ld_re(1'b0), .ld_addr(ld_addr), .ld_din(ld_din), .ld_dout(ld_dout),
+        .win_sel(win_sel), .win_we(win_we), .win_addr(win_addr), .win_data(win_data), .cfg_flat(cfg_flat),
+        .fd0_type(fd0_type), .fd1_type(fd1_type), .hd_type(hd_type), .status(ldr_status), .done(ldr_done),
+        .sck(sck), .mosi(mosi), .miso(miso), .cs_n(cs_n),
+        .a_sd_req(m_sd_req), .a_sd_wr(m_sd_wr), .a_sd_lba(m_sd_lba), .a_sd_done(m_sd_done), .a_sd_err(m_sd_err), .a_bb_addr(m_bb_addr), .a_bb_din(m_bb_din), .a_bb_we(m_bb_we), .a_bb_dout(m_bb_dout), .a_media_ok(m_media_ok), .a_img_sectors(m_img_sectors),
+        .b_req(b_req), .b_file(b_file), .b_off(b_off), .b_len(b_len), .b_wr(b_wr), .b_done(b_done), .b_err(b_err),
+        .b_buf_addr(b_buf_addr), .b_buf_wdata(b_buf_wdata), .b_buf_we(b_buf_we), .b_buf_rdata(b_buf_rdata), .sd_ready(sd_ready));
+
+    // ---------------- ブート ROM（ローダ窓 0 から書かれる。試験では階層参照で初期化してよい）----------------
+    reg [7:0] bootrom [0:4095];
+    always @(posedge clk) if (win_we && win_sel == 3'd0) bootrom[win_addr[11:0]] <= win_data;
+    integer q;
+    reg [7:0] mmr [0:255]; initial for (q = 0; q < 256; q = q + 1) mmr[q] = 8'h00;
+    reg mmr_we; reg [7:0] mmr_wa, mmr_wd;
+    reg [7:0] rom_q, sh_q; reg [2:0] rc; reg pw;
+    reg sh_we; reg [11:0] sh_wa; reg [7:0] sh_wd; reg io_we; reg [7:0] io_wa, io_wd;
+    wire [11:0] rom_ra = (bs_st == 3'd0) ? {11'h7FF, rc[2]} | 12'hFFE : addr[11:0];
+
+    // ---------------- FDC / DMAC ----------------
+    wire [7:0] fdc_dout, dma_dout_reg, fdc_dma_dout, dev_wdata; wire fdc_drq, fdc_irq, fdc_irq6;
+    wire [3:0] dack_rd, dack_wr; wire halt_req, irq2, dbusy;
+    wire m_req, m_we; wire [19:0] m_addr; wire [7:0] m_wdata; reg m_ack; reg [7:0] m_rdata;
+    // ---- MDC バス・サイクルと DMAC ch2 グルー ----
+    wire [7:0] mdc_db_out; wire mdc_db_drive, mdc_db_en, mdc_fd2c_low, mdc_busreq;
+    reg [3:0] eb_cnt; reg [4:0] ak; reg [3:0] settle; reg pf_valid; reg [7:0] pf_byte; reg hd_wr;
+    wire ack_act = (ak != 0);
+    wire mdc_cyc = cpu_we_io | cpu_re_io | (eb_cnt != 0);
+    wire dack2 = dack_rd[2] | dack_wr[2];
+    wire dreq2 = hd_wr ? (mdc_busreq && !ack_act && settle == 0 && !dack_wr[2]) : pf_valid;
+    fm11_mdc mdc(.clk(clk), .rst_n(rst_n), .ab(io_a), .page_fd(mdc_cyc), .sel_mdc_in(1'b0), .sel_2c_in(1'b0), .eb(mdc_cyc), .rwb(io_rw), .ioihb_n(!ack_act),
+        .busack_n(!ack_act), .db_in(ack_act ? dev_wdata : io_d), .db_out(mdc_db_out), .db_drive(mdc_db_drive), .db_en(mdc_db_en),
+        .fd2c_bit2_low(mdc_fd2c_low), .irq_oc(mdc_irq), .busreq_oc(mdc_busreq),
+        .sd_req(m_sd_req), .sd_wr(m_sd_wr), .sd_lba(m_sd_lba), .sd_done(m_sd_done), .sd_err(m_sd_err),
+        .bb_addr(m_bb_addr), .bb_din(m_bb_din), .bb_we(m_bb_we), .bb_dout(m_bb_dout), .media_ok(m_media_ok), .wp(1'b0), .img_sectors(m_img_sectors));
+    always @(posedge clk or negedge rst_n) begin
+        if (!rst_n) begin eb_cnt <= 0; ak <= 0; settle <= 0; pf_valid <= 0; pf_byte <= 0; hd_wr <= 0; end
+        else begin
+            if (cpu_we_io | cpu_re_io) eb_cnt <= 4'd8; else if (eb_cnt != 0) eb_cnt <= eb_cnt - 4'd1;
+            if (cpu_we_io && io_a == 8'hC0) hd_wr <= (io_d == 8'h23);
+            if (dack_rd[2]) pf_valid <= 0;
+            if (ak != 0) begin
+                ak <= ak - 5'd1;
+                if (ak == 5'd5 && !hd_wr) pf_byte <= mdc_db_out;      // 読み出し: busack 中だけ mdc がバスを駆動する
+                if (ak == 5'd1) settle <= 4'd8;                       // mdc が ack_end を処理して次バイトへ進むまで待つ
+            end else if (settle != 0) begin
+                settle <= settle - 4'd1;
+                if (settle == 4'd1 && !hd_wr) pf_valid <= 1;
+            end else begin
+                if (!hd_wr && mdc_busreq && !pf_valid) ak <= 5'd10;
+                if (hd_wr && dack_wr[2]) ak <= 5'd10;
+            end
+        end
+    end
+    wire fdc_sel = (io_a[7:3] == 5'b00110);
+    wire ptm_sel = (io_a[7:3] == 5'b00111);   // $FD38-$FD3F
+    wire [7:0] ptm_q; wire ptm_irq; wire [2:0] ptm_o;
+    ptm6840 #(.SYSCLK_HZ(CLKS_PER_US * 1000000), .CLK_C_HZ(19200)) ptm(.clk(clk), .rst_n(rst_n), .e_tick(ce), .we(ptm_sel & cpu_we_io), .re(ptm_sel & cpu_re_io), .rs(io_a[2:0]), .din(io_d), .dout(ptm_q), .irq(ptm_irq), .o(ptm_o));
+    assign ptm_irq_o = ptm_irq; assign ptm_o1 = ptm_o[0];
+    // ---- 割り込み: $FD02 マスク、$FD03 要因（エミュレータ MainCpu.cpp Fm11IRQ/Fm11EIRQ 準拠）、$FD2C EIRQ、$FD03 bit7 書き込み = ブザー許可 ----
+    reg [7:0] r02, r2c; reg beep_en;
+    always @(posedge clk) begin
+        if (!rst_n) begin r02 <= 0; r2c <= 0; beep_en <= 0; end
+        else if (cpu_we_io) begin
+            if (io_a == 8'h02) r02 <= io_d;
+            if (io_a == 8'h2C) r2c <= io_d;
+            if (io_a == 8'h03) beep_en <= io_d[7];
+        end
+    end
+    always @(posedge clk) begin
+        if (!rst_n) begin r_a0 <= 0; for (pi = 0; pi < 8; pi = pi + 1) pal[pi] <= 4'd0; end
+        else if (cpu_we_io) begin
+            if (io_a[7:3] == 5'b10011) pal[io_a[2:0]] <= io_d[3:0];   // $FD98-$FD9F
+            if (io_a == 8'hA0) r_a0 <= io_d;
+        end
+    end
+    wire [7:0] eirq = {1'b0, fdc_irq6 & r2c[3], 3'd0, ~mdc_fd2c_low, 2'd0};      // RS232C/LPT は未実装（0）
+    wire [7:0] fd03 = {1'b0, kbd_irq & r02[7], ((fdc_irq6 & r2c[3]) | mdc_irq), irq2, 3'd0, ptm_irq & r02[4]};   // RS232C、ミニ FDC、PRN は未実装（0）
+    assign buzzer = beep | (ptm_o[0] & beep_en);
+    wire dmac_sel = (io_a >= 8'h40 && io_a <= 8'h57) || (io_a >= 8'h94 && io_a <= 8'h97);
+    fdc_mb8877 #(.CLKS_PER_US(CLKS_PER_US), .FAST(FDC_FAST)) fdc(.clk(clk), .rst_n(rst_n), .cs(fdc_sel & (cpu_we_io | cpu_re_io)), .we(cpu_we_io), .re(cpu_re_io), .addr(io_a[2:0]), .din(io_d),
+        .dout(fdc_dout), .dma_rd(dack_rd[1]), .dma_wr(dack_wr[1]), .dma_wdata(dev_wdata), .dma_dout(fdc_dma_dout), .drq(fdc_drq), .irq(fdc_irq), .irq_fd2c6(fdc_irq6),
+        .drv_ok_fd({fd1_type == 8'd1, fd0_type == 8'd1}),
+        .b_req(b_req), .b_file(b_file), .b_off(b_off), .b_len(b_len), .b_wr(b_wr), .b_done(b_done), .b_err(b_err),
+        .b_buf_addr(b_buf_addr), .b_buf_wdata(b_buf_wdata), .b_buf_we(b_buf_we), .b_buf_rdata(b_buf_rdata));
+    reg halt_ack;
+    dmac #(.HOLD_CLKS(CE_PERIOD * 4)) dm(.clk(clk), .rst_n(rst_n), .cs(dmac_sel & (cpu_we_io | cpu_re_io)), .we(cpu_we_io), .re(cpu_re_io), .addr(io_a), .din(io_d), .dout(dma_dout_reg),
+        .dreq({1'b0, dreq2, fdc_drq, 1'b0}), .dack_rd(dack_rd), .dack_wr(dack_wr), .dev_rdata({8'd0, pf_byte, fdc_dma_dout, 8'd0}), .dev_wdata(dev_wdata),
+        .halt_req(halt_req), .halt_ack(halt_ack), .m_req(m_req), .m_we(m_we), .m_addr(m_addr), .m_wdata(m_wdata), .m_ack(m_ack), .m_rdata(m_rdata), .irq2(irq2), .busy(dbusy));
+
+    // ---------------- CPU ----------------
+    wire [15:0] o_x, o_y, o_u, o_s, o_upc; wire [7:0] o_a, o_b, o_dp, o_cc;
+    mc6809u #(.UCODE_FILE(UCODE_FILE), .ENTRY_FILE(ENTRY_FILE), .ROUTES_FILE(ROUTES_FILE)) cpu(.clk(clk), .ce(ce), .din(cpu_din),
+        .irq_n(~(|fd03)), .firq_n(~main_firq), .nmi_n(1'b1), .halt_n(~halt_req), .reset_n(rst_n), .addr(addr), .dout(dout), .rw(rw), .vma(vma), .lic(lic), .bs(bs), .ba(ba), .busy(busy), .unimpl(unimpl),
+        .o_upc(o_upc), .o_pc(cpu_pc), .o_x(o_x), .o_y(o_y), .o_u(o_u), .o_s(o_s), .o_a(o_a), .o_b(o_b), .o_dp(o_dp), .o_cc(o_cc));
+    assign cpu_unimpl = unimpl;
+    always @(posedge clk) halt_ack <= ba & bs;
+
+    // ---------------- 共有 RAM（$FC00-$FFFF → [11:0]）と I/O レジスタ ----------------
+    reg [7:0] shram [0:4095]; reg [7:0] ioreg [0:255]; reg [7:0] r93;
+    initial for (q = 0; q < 256; q = q + 1) ioreg[q] = 8'h00;
+    always @(posedge clk) begin
+        rom_q <= bootrom[rom_ra]; sh_q <= shram[addr[11:0]];
+        if (sh_we) shram[sh_wa] <= sh_wd;
+        if (io_we) ioreg[io_wa] <= io_wd;
+        if (mmr_we) mmr[mmr_wa] <= mmr_wd;
+    end
+    wire [7:0] io_rd = (io_a == 8'h23) ? dip : sub_msel ? sub_q : ptm_sel ? ptm_q : (io_a == 8'h37) ? fdc_dout : fdc_sel ? fdc_dout : dmac_sel ? dma_dout_reg
+                     : (io_a == 8'h2C) ? eirq : (io_a == 8'h03) ? fd03 : (io_a[7:2] == 6'b110000) ? (mdc_db_drive ? mdc_db_out : 8'hFF) : (io_a == 8'h93) ? r93 : (io_a[7:4] == 4'h8) ? mmr[{ioreg[8'h90][3:0], io_a[3:0]}] : ioreg[io_a];
+    // ---------------- バス・サイクル FSM ----------------
+    localparam B_RST = 0, B_PRES = 1, B_MEM = 2, B_CE = 3, B_WAIT0 = 4, B_WAIT1 = 5;
+    reg [2:0] bs_st; reg [3:0] rcnt; reg [15:0] a_l; reg [7:0] d_l; reg rw_l; reg [4:0] gap;
+    wire is_shr = (addr[15:7] == 9'h1F9);
+    wire is_io = (addr[15:8] == 8'hFD); wire is_sh = (addr[15:10] == 6'b111111) && !is_io;
+    wire is_win = r93[6] && (addr[15:10] == 6'b011111);
+    wire [15:0] win_a = {ioreg[8'h92], 8'h00} + addr;
+    wire [19:0] phys = is_win ? {ioreg[8'h91][3:0], win_a} : r93[7] ? {mmr[{ioreg[8'h90][3:0], addr[15:12]}], addr[11:0]} : {4'd0, addr};
+    wire is_rom = (addr[15:12] == 4'h5) && !r93[0];
+    always @(posedge clk or negedge rst_n) begin
+        if (!rst_n) begin
+            bs_st <= B_RST; ce <= 0; cpu_din <= 8'hFF; mem_req <= 0; mem_we <= 0; mem_addr <= 0; mem_wdata <= 0; cpu_we_io <= 0; cpu_re_io <= 0; io_a <= 0; io_d <= 0; io_rw <= 1;
+            r93 <= 8'h00; m_ack <= 0; m_rdata <= 0; gap <= 0; rcnt <= 0;
+            rc <= 0; pw <= 0; shr_we <= 0; mmr_we <= 0; mmr_wa <= 0; mmr_wd <= 0; sh_we <= 0; io_we <= 0; sh_wa <= 0; sh_wd <= 0; io_wa <= 0; io_wd <= 0;
+        end else begin
+            ce <= 0; cpu_we_io <= 0; cpu_re_io <= 0; m_ack <= 0; sh_we <= 0; io_we <= 0; mmr_we <= 0; shr_we <= 0;
+            // DMAC のメモリ・アクセス（CPU は HALT 中）
+            if (m_req && !m_ack && bs_st != B_MEM) begin
+                if (!mem_req) begin mem_req <= 1; mem_we <= m_we; mem_addr <= m_addr; mem_wdata <= m_wdata; end
+                else if (mem_ack) begin mem_req <= 0; m_ack <= 1; m_rdata <= mem_rdata; end
+            end else case (bs_st)
+            B_RST: begin
+                // リセット直後: 共有 RAM のベクタを ROM の末尾から複写（エミュレータ SimRESET と同じ）
+                rc <= rc + 3'd1; gap <= 0;
+                if (rc == 3'd2) begin sh_we <= 1; sh_wa <= 12'hFFE; sh_wd <= rom_q; end
+                if (rc == 3'd6) begin sh_we <= 1; sh_wa <= 12'hFFF; sh_wd <= rom_q; end
+                if (rc == 3'd7) bs_st <= B_PRES;
+            end
+            B_PRES: begin
+                // CPU は address/dout/rw を出し終えている（busy=0）。この 1 サイクルを処理して ce を与える
+                if (!busy && !pw) pw <= 1;
+                else if (!busy) begin
+                    pw <= 0;
+                    if (!vma) begin cpu_din <= 8'hFF; bs_st <= B_CE; end
+                    else if (is_io) begin
+                        io_a <= addr[7:0]; io_d <= dout; io_rw <= rw;
+                        if (rw) begin cpu_re_io <= 1; bs_st <= B_MEM; rcnt <= 1; end
+                        else begin cpu_we_io <= 1; bs_st <= B_MEM; rcnt <= 1;
+                            if (addr[7:0] == 8'h93) r93 <= dout; else if (addr[7:4] == 4'h8) begin mmr_we <= 1; mmr_wa <= {ioreg[8'h90][3:0], addr[3:0]}; mmr_wd <= dout; end else if (!(addr[7:3] == 5'b00110) && !((addr[7:0] >= 8'h40 && addr[7:0] <= 8'h57) || (addr[7:0] >= 8'h94 && addr[7:0] <= 8'h97))) begin io_we <= 1; io_wa <= addr[7:0]; io_wd <= dout; end end
+                    end else if (is_sh) begin
+                        if (rw) cpu_din <= is_shr ? shb_rd : sh_q; else if (is_shr) shr_we <= 1; else begin sh_we <= 1; sh_wa <= addr[11:0]; sh_wd <= dout; end
+                        bs_st <= B_CE;
+                    end else if (is_rom && rw) begin cpu_din <= rom_q; bs_st <= B_CE; end
+                    else if (is_rom) bs_st <= B_CE;
+                    else begin mem_req <= 1; mem_we <= !rw; mem_addr <= phys; mem_wdata <= dout; bs_st <= B_MEM; rcnt <= 0; end
+                end
+            end
+            B_MEM: begin
+                if (rcnt == 0) begin if (mem_ack) begin mem_req <= 0; if (rw) cpu_din <= mem_rdata; bs_st <= B_CE; end end
+                else begin   // I/O: 1 クロック後に読み値が確定（FDC/DMAC の組み合わせ読み出し）
+                    if (rw) cpu_din <= io_rd; bs_st <= B_CE; end
+            end
+            B_CE: begin ce <= 1; bs_st <= B_WAIT0; end
+            B_WAIT0: bs_st <= B_WAIT1;
+            B_WAIT1: if (!busy) begin if (gap >= CE_PERIOD - 8) begin gap <= 0; bs_st <= B_PRES; end else gap <= gap + 5'd1; end
+            default: bs_st <= B_RST;
+            endcase
+        end
+    end
+endmodule

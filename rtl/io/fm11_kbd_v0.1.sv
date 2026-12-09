@@ -1,0 +1,48 @@
+// fm11_kbd_v0.1.sv  版: 0.1  作成: 2026-12-06  ライセンス: MIT
+// キーボード（USB シリアル → ASCII → キーコード FIFO → サブ/メインへの引き渡し）。設計: docs/FM11AD2P_keyboard_uart_design_v0.2.md
+// エミュレータ SubCpu.cpp の GetKeyCode / SetKeyCode に準拠。FIFO が満杯なら新しいキーを捨てる。
+//  受信バイト: 0x00-0x7E = そのまま、0x7F = DEL_AS_BS ? 0x0008 : 0x0114、BRK_BYTE（9 ビット。0x100 以上 = なし）= 0x0201、0x80 以上 = 捨てる。
+//  取り出し（get）: 16.6 ms ごと / $AFED の読み出し後 / $FD01 の読み出し後に評価する。
+module fm11_kbd #(parameter DEPTH_LOG2 = 5, parameter DEL_AS_BS = 1, parameter [8:0] BRK_BYTE = 9'h100, parameter TICK_CLKS = 900000) (
+    input  wire clk, input wire rst_n, input wire rx, input wire [15:0] div,
+    input  wire main_mode,                    // $FD02 bit7
+    input  wire e4b0,                         // サブの $AFE4 bit0（前のキーをサブが読み終えたか: 0 = 読み終えた）
+    input  wire ed_rd, input wire fd01_rd,    // サブの $AFED 読み出し / メインの $FD01 読み出し（1 クロックのパルス）
+    output reg  k_v, output reg [7:0] k_ec, output reg [7:0] k_ed, output reg k_e4set,   // サブ側へ: k_v で $AFEC/$AFED を更新、k_e4set で $AFE4 bit0 を立てる
+    output reg  [7:0] d00, output reg [7:0] d01, output reg kbd_irq,                    // メイン側: $FD00/$FD01、$FD03 bit6
+    output reg  brk_set);                     // $FD04 bit1 を立てる（1 クロックのパルス）
+    wire [7:0] rb; wire rv, rperr, rferr;
+    uart_rx u(.clk(clk), .rst_n(rst_n), .rx(rx), .div(div), .dl(2'd3), .pen(1'b0), .podd(1'b0), .data(rb), .valid(rv), .perr(rperr), .ferr(rferr));
+    localparam N = 1 << DEPTH_LOG2;
+    reg [15:0] fifo [0:N-1]; reg [DEPTH_LOG2:0] wp, rp; wire empty = (wp == rp); wire full = ((wp - rp) == N);
+    wire [15:0] head = fifo[rp[DEPTH_LOG2-1:0]];
+    // ---- 変換と投入 ----
+    reg [15:0] kc; reg kok;
+    always @* begin
+        kok = 1; kc = {8'h00, rb};
+        if ({1'b0, rb} == BRK_BYTE) kc = 16'h0201;
+        else if (rb == 8'h7F) kc = DEL_AS_BS ? 16'h0008 : 16'h0114;
+        else if (rb[7]) kok = 0;
+    end
+    reg [19:0] tcnt; reg go; wire tick = (tcnt >= TICK_CLKS - 1);
+    always @(posedge clk or negedge rst_n) begin
+        if (!rst_n) begin wp <= 0; rp <= 0; k_v <= 0; k_ec <= 0; k_ed <= 0; k_e4set <= 0; d00 <= 0; d01 <= 0; kbd_irq <= 0; brk_set <= 0; tcnt <= 0; go <= 0; end
+        else begin
+            k_v <= 0; k_e4set <= 0; brk_set <= 0;
+            if (rv && kok && !full) begin fifo[wp[DEPTH_LOG2-1:0]] <= kc; wp <= wp + 1'b1; end
+            // トリガ: 周期 / ed_rd / fd01_rd。評価は 1 クロック後（fd01_rd ではフラグを先にクリアする）
+            tcnt <= tick ? 20'd0 : tcnt + 20'd1;
+            go <= tick | ed_rd | fd01_rd;
+            if (fd01_rd) kbd_irq <= 0;
+            if (go && !empty) begin   // get
+                if (head == 16'h0201) brk_set <= 1;
+                if (!(main_mode ? kbd_irq : e4b0)) begin
+                    k_v <= 1; k_ec <= head[15:8]; k_ed <= head[7:0];
+                    if (main_mode) begin d00 <= (head[15:8] == 8'h00) ? 8'hFE : head[15:8]; d01 <= head[7:0]; kbd_irq <= 1; end
+                    else if (!head[9]) k_e4set <= 1;
+                    rp <= rp + 1'b1;
+                end
+            end
+        end
+    end
+endmodule

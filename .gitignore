@@ -1,0 +1,25 @@
+# .gitignore  v0.1  2026-12-06
+# 実機 ROM は著作権物。リポジトリ・公開ソースに含めない(仕様: spec.md)。
+*.rom
+*.ic3c
+*.pt6
+*.2c
+*.9b
+it.em.ou.bin
+tiny.bin
+# ROM イメージを元に作った生成物(漢字ボードの第一水準を実機 ROM から作る場合など)
+*.rom.bin
+*_l1.bin
+build/
+*.fs
+
+# 2026-12-10 追加: 実機 ROM・ディスクイメージ・個人メモは公開しない
+sdcard/
+*.ROM
+*.IMG
+*.img
+kaizen.txt
+spec.md.backup
+spec.md~
+# 大きな計測出力（再生成可能）
+docs/data/*.sdf

@@ -1,0 +1,6 @@
+mkucode v0.1
+uops 1115
+entries 768 (valid 293)
+crc32 ucode_v0.1.hex  97f2c087
+crc32 entry_v0.1.hex  1e1d9e09
+crc32 routes_v0.1.hex f1542ec6

@@ -1,0 +1,8 @@
+#!/bin/sh
+# run_subvram_vl_v0.1.sh 版0.7: top v0.12 + tb_boot_vl_v0.7 のビルドと実行（ブート + 映像取り込み）
+R=/export/nas/archives/FM-11/one_borad_FM-11/rtl; W=${W:-/tmp/claude-1000/s/850502319243/scratchpad/sv1}; E=/export/nas/archives/FM-11; S=${S:-/tmp/claude-1000/s/850502319243/scratchpad}
+EM=$E/emulator/Fm11gtk/fpga/rtl
+verilator --cc --exe --build -j 8 -O2 --public-flat-rw -Wno-fatal -Wno-lint -Wno-style --top-module fm11_main_top -I$R/subcpu -Mdir $W --no-timing -GCE_PERIOD=27 -GCLKS_PER_US=54 -GFDC_FAST=1 -GSDRAM_INIT=200 -LDFLAGS -lz \
+ $R/top/fm11_main_top_v0.13.v $R/top/fm11_storage_v0.1.v $R/subcpu/mc6809u_v0.3.v $R/sub/fm11_sub_v0.5.v $R/blk/blk_svc_v0.1.v $R/dmac/dmac_v0.1.v $R/fdc/fdc_mb8877_v0.1.v $R/fdc/fdc_pos_v0.1.v $R/loader/ldr_regs_v0.1.v $R/mdc/fm11_mdc_v0.2.v $R/ptm/ptm6840_v0.2.sv $R/sdram/sdram_ctrl_v0.4.sv $R/sdram/sdram_ports_v0.3.sv $R/video/fm11_video_v0.2.sv $R/video/tmds_enc_v0.1.sv $R/video/vid_text_v0.3.sv $EM/sd_spi.v \
+ $R/top/test/tb_subvram_vl_v0.1.cpp >$W.log 2>&1 || { tail -20 $W.log; exit 1; }
+cd $R/subcpu; timeout 600 $W/Vfm11_main_top +SUB=$S/subvram.bin 2>&1 | tail -16
