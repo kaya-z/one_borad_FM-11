@@ -1,5 +1,5 @@
 // tn20k_v0.2.cst  版: 0.2  作成: 2026-12-06  Tang Nano 20K（GW2AR-LV18QN88C8/I7）のピン。
-// 番号は /export/nas/archives/matenro/fpga/tn20k/constraints/tn20k.cst と hdmi.cst（Sipeed の公式例 TangNano-20K-example 由来）から流用。本設計での実機確認は未。
+// 番号は <matenro>/fpga/tn20k/constraints/tn20k.cst と hdmi.cst（Sipeed の公式例 TangNano-20K-example 由来）から流用。本設計での実機確認は未。
 // 内蔵 SDRAM（O_sdram_* / IO_sdram_dq）にピン制約は不要（matenro と同じ）。
 IO_LOC "sys_clk" 4;
 IO_PORT "sys_clk" IO_TYPE=LVCMOS33 PULL_MODE=NONE;

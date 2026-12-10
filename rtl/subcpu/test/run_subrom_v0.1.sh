@@ -2,7 +2,7 @@
 # run_subrom_v0.1.sh  版: 0.1  作成: 2026-12-06  実サブ ROM を C モデルと RTL で同時に実行して比較する
 # 使い方: run_subrom_v0.1.sh [サイクル数] [割り込み確率] [ROM ディレクトリ] [RTL-sim の rtl]
 # ROM(著作権物)は引数のディレクトリから読む。リポジトリに入れない。メモリ: subsys_e.rom -> $B000, subsys.rom -> $C000。$B000 以上は書き込み不可。
-N=${1:-50000}; P=${2:-0.002}; ROMD=${3:-/export/nas/archives/FM-11/ROM}; R=${4:-/export/nas/archives/MC6809/RTL-sim/rtl}
+N=${1:-50000}; P=${2:-0.002}; ROMD=${3:-${FM11_EXT:?FM11_EXT に Fm11gtk と diskimage の親ディレクトリを指定}/ROM}; R=${4:-${RTLSIM:?RTLSIM に RTL-sim のディレクトリを指定}/rtl}
 cd "$(dirname "$0")" || exit 1
 T=$(mktemp -d) || exit 1
 python3 -I - "$ROMD" "$T/prog.hex" <<'PY' || { rm -rf "$T"; exit 1; }

@@ -17,7 +17,7 @@ try:
     open(T + '/pins.hex', 'w').write('1f\n' * 100)
     tb = open(HERE + '/tb_v0.1.v', encoding='utf-8').read()
     import re; tb = re.sub(r'NCYC = \d+', 'NCYC = 60', tb).replace('PINS = ""', 'PINS = "%s/pins.hex"' % T)
-    nw = os.cpu_count() or 4
+    nw = int(os.environ.get('FM11_JOBS', os.cpu_count() or 4))
     for w in range(nw):
         os.makedirs('%s/w%d' % (T, w)); open('%s/w%d/tb.v' % (T, w), 'w', encoding='utf-8').write(tb.replace('PROG = "prog_v0.1.hex"', 'PROG = "%s/w%d/cur.hex"' % (T, w)))
         subprocess.run(['iverilog', '-g2012', '-I' + HERE + '/..', '-o', '%s/w%d/sim' % (T, w), '%s/w%d/tb.v' % (T, w), HERE + '/../' + DUT], check=True)

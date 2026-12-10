@@ -1,5 +1,5 @@
 // tn20k_top_v0.3.sv  版: 0.3（v0.2 から: fm11_main_top v0.14（LOADER_EN=1。ローダ ROM が SD から ROM を読み込む）に対応。ld_* は内部、LED にローダ状態を表示）
-// tn20k_top_v0.2.sv  版: 0.2（v0.1 から: /export/nas/archives/matenro の Tang Nano 20K 実装（実機確認済みの hdmi_phy20.v / tn20k_pll.v / sdram_ctl.v / tn20k.cst）に合わせた: TLVDS_OBUF、CLKDIV の CALIB=1、rPLL の属性、ポート名、SDRAM は逆相クロック・CL2・BL1。ピンは tn20k_v0.2.cst）
+// tn20k_top_v0.2.sv  版: 0.2（v0.1 から: <matenro> の Tang Nano 20K 実装（実機確認済みの hdmi_phy20.v / tn20k_pll.v / sdram_ctl.v / tn20k.cst）に合わせた: TLVDS_OBUF、CLKDIV の CALIB=1、rPLL の属性、ポート名、SDRAM は逆相クロック・CL2・BL1。ピンは tn20k_v0.2.cst）
 // tn20k_top_v0.1.sv  版: 0.1  作成: 2026-12-06  ライセンス: MIT
 // Tang Nano 20K（GW2AR-18C）実機用トップ（段階 4）。クロック生成（rPLL 2 個）、HDMI（TMDS シリアライザ OSER10 + TLVDS_OBUF）、内蔵 SDRAM ピン、SD カード、リセットを fm11_main_top に接続する。
 // クロック: 27 MHz → PLL1: 54 MHz（システム）+ 位相をずらした 54 MHz（SDRAM クロック）、PLL2: 126 MHz（TMDS 直列）→ CLKDIV /5 = 25.2 MHz（pclk）。

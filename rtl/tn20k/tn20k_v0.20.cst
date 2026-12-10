@@ -3,7 +3,7 @@
 // tn20k_v0.8.cst  版: 0.8（v0.7 から: オンボード音声 PA_EN 51 / HP_DIN 54 / HP_WS 55 / HP_BCK 56。Sipeed TangNano-20K-example/audio/src/audio.cst に準拠）
 // tn20k_v0.6.cst  版: 0.6（v0.5 から: uart_tx = 69 を追加。デバッグ用 PC 出力）
 // tn20k_v0.5（sdc のみ更新。内容は v0.4 と同じ）.cst  版: 0.4（v0.3 から: uart_rx = 70 キーボード、RS232C rs_tx = 27 / rs_rx = 28。27-31 は Sipeed rgb_lcd 例の LCD_B 端子で本設計は未使用。実機未確認）版: 0.2  作成: 2026-12-06  Tang Nano 20K（GW2AR-LV18QN88C8/I7）のピン。
-// 番号は /export/nas/archives/matenro/fpga/tn20k/constraints/tn20k.cst と hdmi.cst（Sipeed の公式例 TangNano-20K-example 由来）から流用。本設計での実機確認は未。
+// 番号は <matenro>/fpga/tn20k/constraints/tn20k.cst と hdmi.cst（Sipeed の公式例 TangNano-20K-example 由来）から流用。本設計での実機確認は未。
 // 内蔵 SDRAM（O_sdram_* / IO_sdram_dq）にピン制約は不要（matenro と同じ）。
 IO_LOC "sys_clk" 4;
 IO_PORT "sys_clk" IO_TYPE=LVCMOS33 PULL_MODE=NONE;

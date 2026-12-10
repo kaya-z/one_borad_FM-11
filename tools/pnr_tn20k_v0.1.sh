@@ -2,7 +2,7 @@
 # pnr_tn20k_v0.1.sh  版: 0.1（route_option 1 を既定にした: sys54 Fmax 54.1 → 61.5 MHz）  作成: 2026-12-06  ライセンス: MIT
 # Tang Nano 20K トップの合成 + P&R。使い方: pnr_tn20k_v0.1.sh <作業ディレクトリ> [トップ] [ver]
 # 例: pnr_tn20k_v0.1.sh $SCRATCH/pnr5 tn20k/tn20k_top_v0.4.sv v0.4   （結果は <作業>/impl/pnr/fm11.rpt.txt, fm11.tr）
-R=/export/nas/archives/FM-11/one_borad_FM-11/rtl; D=$1; TOP=${2:-tn20k/tn20k_top_v0.4.sv}; V=${3:-v0.4}
+PRJ=$(cd "$(dirname "$0")/.." && pwd); R=$PRJ/rtl; D=$1; TOP=${2:-tn20k/tn20k_top_v0.4.sv}; V=${3:-v0.4}
 rm -rf $D; mkdir -p $D; cp $R/subcpu/*.hex $D/; cd $D || exit 1
 SRCS=${SRCS:-"top/fm11_main_top_v0.27.v top/fm11_storage_v0.2.v subcpu/mc6809u_v0.5.v sub/fm11_sub_v0.10.v loader/ldr_regs_v0.2.v blk/blk_svc_v0.2.v fdc/fdc_pos_v0.1.v fdc/fdc_mb8877_v0.3.v dmac/dmac_v0.2.v mdc/fm11_mdc_v0.2.v io/uart_rx_v0.1.sv io/uart_tx_v0.1.sv io/beep_i2s_v0.1.sv io/dbg_pc_tx_v0.7.sv io/kbd_decode_v0.1.sv io/fm11_kbd_v0.5.sv io/i8251_v0.1.sv sdram/sdram_ctrl_v0.5.sv sdram/sdram_ports_v0.4.sv ptm/ptm6840_v0.2.sv video/fm11_video_v0.3.sv video/tmds_enc_v0.1.sv video/vid_text_v0.3.sv"}
 { echo "set_device GW2AR-LV18QN88C8/I7 -name GW2AR-18C"; echo "add_file -type verilog $R/$TOP"

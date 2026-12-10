@@ -1,7 +1,7 @@
 #!/bin/sh
 # run_test_v0.1.sh  版: 0.1  作成: 2026-12-06  C モデル(RTL-sim)と Verilog のバスサイクル単位トレース比較
 # 使い方: run_test_v0.1.sh [RTL-sim の rtl ディレクトリ] [サイクル数]
-R=${1:-/export/nas/archives/MC6809/RTL-sim/rtl}; N=${2:-200}
+R=${1:-${RTLSIM:?RTLSIM に RTL-sim のディレクトリを指定}/rtl}; N=${2:-200}
 cd "$(dirname "$0")" || exit 1
 T=$(mktemp -d) || exit 1
 cc -O1 -I"$R" -o "$T/ref" ref_trace_v0.1.c "$R/mc6809.c" "$R/mc6809_ucode.c" || { rm -rf "$T"; exit 1; }

@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 # run_loader_test_v0.1.py  版: 0.1  作成: 2026-12-06  ライセンス: MIT
 # ローダ試験: FAT32 イメージ生成 → loader_tb 実行 → 窓/エクステント/レジスタ/画面の検証。
+import os as _os
 import os, sys, random, subprocess, tempfile, zlib, shutil
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(os.path.dirname(HERE))
 import importlib.util
 _sp = importlib.util.spec_from_file_location('mkfat32', os.path.join(ROOT, 'tools', 'mkfat32_v0.1.py'))
 _m = importlib.util.module_from_spec(_sp); _sp.loader.exec_module(_m); make_image = _m.make_image
-ROMDIR = '/export/nas/archives/FM-11/ROM'
+ROMDIR = (_os.environ['FM11_EXT'] + '/ROM')
 rom = os.path.join(ROOT, 'loader', 'loader_v0.1.rom')
 tb = os.path.join(HERE, 'loader_tb')
 rnd = random.Random(1)

@@ -2,11 +2,12 @@
 # run_hd_vl_v0.4.py  版: 0.4  作成: 2026-12-06  ライセンス: MIT
 # MDC(HD0) 試験（Verilator）。FAT32 イメージ（HD0 断片化）を作り、ローダ(C++ ハーネス)でエクステントを得て、
 # hdtest_v0.1.asm を as09 でアセンブルし、Verilator 版 fm11_main_top で CPU → MDC → DMAC ch2 → blk_svc → SD の経路を検証する。
+import os as _os
 import os, sys, subprocess, tempfile, shutil, importlib.util
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(os.path.dirname(os.path.dirname(HERE)))
 sp = importlib.util.spec_from_file_location('mkfat32', os.path.join(ROOT, 'tools', 'mkfat32_v0.1.py'))
 m = importlib.util.module_from_spec(sp); sp.loader.exec_module(m)
-EM = '/export/nas/archives/FM-11/emulator/Fm11gtk/fpga/rtl'
+EM = (_os.environ['FM11_EXT'] + '/emulator/Fm11gtk/fpga/rtl')
 def fpat(s): return bytes(((s * 7 + i * 3 + (s >> 8)) & 255) for i in range(256))
 import random; rnd = random.Random(3); rb = lambda n: bytes(rnd.randrange(256) for _ in range(n))
 hd = b''.join(fpat(s) for s in range(80640))

@@ -74,6 +74,18 @@ ROM とイメージの作り方・ファイル形式は [docs/FM11AD2P_rom_image
 - シミュレーション: Verilator を使う（`rtl/*/test/` と `rtl/top/test/` の `run_*.sh` / `run_*.py`）。
 - RTL は SystemVerilog / Verilog、ツールは C と Python、ローダは 6809 アセンブラ（`tools/as09_v0.1.py`）。
 
+試験スクリプトの環境変数（スクリプトはリポジトリの場所を自分で求めるので、絶対パスの設定は要りません）:
+
+| 変数 | 用途 |
+|---|---|
+| `FM11_EXT` | 試験用の外部資源の親ディレクトリ（`diskimage/fb2hd00.img`、`ROM/` など。自分で用意したもの）。必要なスクリプトだけが要求する |
+| `FM11_WORK` | ビルド・出力の作業ディレクトリ（既定 `/tmp/fm11work`） |
+| `RTLSIM` / `MATENRO` | 参照した別プロジェクト（RTL-sim、matenro）の作業ツリー。サブ CPU のランダム試験などで使う |
+
+`run_boot_vl_v0.19` 以降、`run_ldr_vl_*`、`run_vid_vl_*` は、`$FM11_WORK` に `ank.bin`（`sdcard/ANK.ROM` のコピー）と `boot_sim.rom`（`sdcard/BOOT.ROM` の 0x3F0 バイトを `0xCC` → `0x39` に書き換えた、メモリ試験を飛ばす試験専用 ROM）が必要です（`run_vid_vl_*` は ANK のパスを引数で渡す）。一部の古い試験（`run_boot_vl_v0.15`、`run_ldr_vl_v0.4` など）は、現行 RTL では失敗します（パス修正前から）。
+
+`rtl/top/test/run_io_top_vl_*.sh` は、先に `tools/as09_v0.1.py` で `subio_v0.1.asm`（`--base 0xC000 --size 16384`）と `mainio_v0.1.asm`（`--base 0x5000 --size 4096`）をアセンブルし、`$FM11_WORK/subio.bin`、`mainio.bin` に置いておく必要があります。
+
 規模の目安: 論理 約 12,800 / 20,736（62%）、BSRAM 41 / 46、システム 54 MHz。
 
 ## 構成

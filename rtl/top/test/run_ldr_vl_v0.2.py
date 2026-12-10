@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 # run_ldr_vl_v0.1.py  版: 0.1  作成: 2026-12-06  ライセンス: MIT
-# ローダ・モード結合試験: 実 ROM（リポジトリ外 /export/nas/archives/FM-11/ROM）と FD イメージから FAT32 の SD イメージを作り、fm11_main_top（LOADER_EN=1）を Verilator で走らせる。
+# ローダ・モード結合試験: 実 ROM（リポジトリ外 <FM-11>/ROM）と FD イメージから FAT32 の SD イメージを作り、fm11_main_top（LOADER_EN=1）を Verilator で走らせる。
+import os as _os
 import os, sys, subprocess, tempfile, shutil, importlib.util, random
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(os.path.dirname(os.path.dirname(HERE))); RTL = ROOT + '/rtl'
-E = '/export/nas/archives/FM-11'; EM = E + '/emulator/Fm11gtk/fpga/rtl'; SCR = os.environ.get('SCR', '/tmp/claude-1000/s/850502319243/scratchpad')
+E = _os.environ['FM11_EXT']; EM = E + '/emulator/Fm11gtk/fpga/rtl'; SCR = os.environ.get('SCR', _os.environ.get('FM11_WORK', '/tmp/fm11work'))
 sp = importlib.util.spec_from_file_location('mkfat32', ROOT + '/tools/mkfat32_v0.1.py'); m = importlib.util.module_from_spec(sp); sp.loader.exec_module(m)
 rb = lambda n, seed: bytes(random.Random(seed).randrange(256) for _ in range(n))
 rd = lambda p: open(p, 'rb').read()
