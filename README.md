@@ -68,6 +68,35 @@ ROM とイメージの作り方・ファイル形式は [docs/FM11AD2P_rom_image
 
 詳しい手順と確認項目は [docs/FM11AD2P_hw_test_procedure_v0.1.md](docs/FM11AD2P_hw_test_procedure_v0.1.md)。
 
+## LED の見方
+
+ボードの LED は負論理で、点灯が 1 です。実装は `rtl/tn20k/tn20k_top_v0.21.sv`、詳細は [docs/FM11AD2P_bringup_notes_v0.1.md](docs/FM11AD2P_bringup_notes_v0.1.md) の 3.10 節と [docs/FM11AD2P_hw_test_procedure_v0.1.md](docs/FM11AD2P_hw_test_procedure_v0.1.md) の手順 1 を参照してください。
+
+**ローダ中（起動直後〜ローダ完了前）**
+
+| LED | 意味 |
+|---|---|
+| LED5, LED4 | ローダ状態コードの下位 2 ビット（01 実行中、02 SD 異常、03 FAT 異常、04 ファイル無し、05 サイズ異常、06 断片化過多、10 完了） |
+| LED3 | ローダ完了 |
+| LED2 | SDRAM 初期化済み |
+| LED1 | PLL2 ロック |
+| LED0 | PLL1 ロック |
+
+起動直後は LED0・1・2 が点灯します。LED0/1 が消えたままならクロック、LED2 が消えたままなら SDRAM の異常です。
+
+**ローダ完了後（FM-11 の動作中）**
+
+| LED | 意味 |
+|---|---|
+| LED5 | FDC アクセス |
+| LED4 | HDD アクセス |
+| LED3 | サブ CPU が動作中（PC が変化している間） |
+| LED2 | メイン CPU が動作中（PC が変化している間） |
+| LED1 | SDRAM 準備完了 |
+| LED0 | ハートビート（約 1.2 秒周期で点滅） |
+
+アクセスランプは約 40 ms 光り続けます。CPU の LED は、PC が約 40 ms 以上止まる（長い HALT や待機ループ）と消えます。暴走や停止の判断は、LED だけでなく、デバッグ UART の状態行（`M…` `S…`）でも確認してください。
+
 ## ビルド
 
 - 合成・配置配線: Gowin EDA（`/usr/local/IDE`）。`tools/pnr_tn20k_v0.1.sh <作業ディレクトリ> <トップ> <版>` が合成から配置配線までを行う（例: `tn20k/tn20k_top_v0.7.sv v0.7`）。

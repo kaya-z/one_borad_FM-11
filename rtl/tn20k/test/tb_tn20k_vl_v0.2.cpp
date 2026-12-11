@@ -1,0 +1,166 @@
+// tb_tn20k_vl_v0.2.cpp  版: 0.2（v0.1 から: 出力ピンの照合用ハッシュ。HASHLOG=<ファイル> で、毎クロックの出力ピン（SDRAM・DQ 網・SD・UART）を畳み込んだ値を 65536 クロックごとに書く。
+//   RTL とネットリストは遅延ゼロ・同じ試験台なので、論理が等価ならクロック単位で一致する。最初に食い違う区間が分かる。TRACE=<開始クロック>:<終了クロック> でその間の出力ピンを毎クロック表示）
+// tb_tn20k_vl_v0.1.cpp  版: 0.1  作成: 2026-12-10  ライセンス: MIT
+// Tang Nano 20K トップ（tn20k_top）を実機と同じピンでつないだ試験台。RTL と配置配線後ネットリスト（fm11.vo）の両方を同じ台で動かす。
+// 目的: 配置配線しだいで F-BASIC が止まる不具合（docs/FM11AD2P_sdram_timing_verify §5）が、ネットリストの論理（遅延ゼロ）で再現するかを確かめる。
+//   再現する → 合成・配置配線後の論理が RTL と違う（機能の問題）。再現しない → 遅延（STA の対象外）の問題。
+// 構成（いずれも 1 ティック = sys54 の 1 周期。rPLL は機能スタブで CLKOUT = CLKOUTP = sys_clk）:
+//   - SD カード（SPI、SDHC）: tb_ldr_vl_v0.3 のモデルを流用。+IMG= の FAT32 イメージ。
+//   - SDRAM（ピン単位、CL=2、BL=1）: tb_sdram_vl_v0.5 のモデルを流用。DQ は包み sim_tn20k_wrap_v0.1.sv 経由（dq_ext/dq_ext_en/dq_pin）。コマンドは登録の次のエッジで取り込み、データは登録から 3 クロック目のエッジで FPGA が取り込む。
+//   - キーボード UART（uart_rx へ 115200 bps = 468 クロック/ビット）: 実機の ptrial と同じ送り方。
+//   - デバッグ UART（uart_tx から 468 クロック/ビットで受信）: 行を "[t 秒] 行" で表示する。実機ログ（ulog）と同じ形式で比較できる。
+// 引数: +IMG=<sd.img>  環境変数: TMAX（模擬秒、既定 70）、KEYAT（"F4FB を最初に見てからの秒:16 進バイト,..." 既定 "1:0d,7:0d,13:0d"）
+#include VTOP_H
+#include "verilated.h"
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <cstdint>
+#include <string>
+#include <vector>
+static VTOP* t;
+static const double FCLK = 54.0e6;
+static long now = 0;
+// ---------------- SDRAM ----------------
+static const int CL = 2;
+static std::vector<uint32_t> mem(1 << 21);
+static int act_row[4]; static bool bank_open[4];
+struct Rd { long due; uint32_t data; }; static std::vector<Rd> rds;
+static uint32_t dq_in = 0; static long sd_errs = 0;
+static void sd_err(const char* m) { if (sd_errs < 20) printf("SDRAM MODEL ERROR @%ld: %s\n", now, m); sd_errs++; }
+static void sdram_step() {
+    int cs = t->O_sdram_cs_n, ras = t->O_sdram_ras_n, cas = t->O_sdram_cas_n, we = t->O_sdram_wen_n, ba = t->O_sdram_ba, a = t->O_sdram_addr;
+    uint32_t dq_o = t->dq_pin;   // 前のエッジ後の網の値（SDRAM が駆動していなければ FPGA の値）
+    if (!cs && t->O_sdram_cke) {
+        int c = (ras << 2) | (cas << 1) | we;
+        if (c == 3) { if (bank_open[ba]) sd_err("ACT to open bank"); bank_open[ba] = true; act_row[ba] = a; }
+        else if (c == 5 || c == 4) {
+            if (!bank_open[ba]) sd_err("RD/WR to closed bank");
+            uint32_t idx = ((uint32_t)ba << 19) | ((uint32_t)act_row[ba] << 8) | (a & 0xFF);
+            if (c == 5) rds.push_back({now + CL, mem[idx]});
+            else {
+                uint32_t m = mem[idx]; int dqm = t->O_sdram_dqm;
+                for (int i = 0; i < 4; i++) if (!((dqm >> i) & 1)) m = (m & ~(0xFFu << (8 * i))) | (dq_o & (0xFFu << (8 * i)));
+                mem[idx] = m;
+            }
+            if ((a >> 10) & 1) bank_open[ba] = false;
+        } else if (c == 2) { if (a & 0x400) for (int i = 0; i < 4; i++) bank_open[i] = false; else bank_open[ba] = false; }
+        else if (c == 1) { for (int i = 0; i < 4; i++) if (bank_open[i]) sd_err("REF with open bank"); }
+    }
+    uint32_t d = 0xDEADBEEF; bool drv = false;
+    for (size_t i = 0; i < rds.size();) { if (rds[i].due == now) { d = rds[i].data; drv = true; rds.erase(rds.begin() + i); } else i++; }
+    dq_in = drv ? d : 0xDEADBEEF;
+    t->dq_ext = dq_in; t->dq_ext_en = drv;   // 駆動の衝突は検出できない（tb_sdram_vl_v0.5 で RTL の DQ 駆動を検査済み）
+}
+// ---------------- SD カード（SPI） ----------------
+static std::vector<uint8_t> card, rq; static size_t rq_rd = 0;
+static int nbits = 0, mst = 0, cb = 0, wi = 0, acmd41 = 0; static size_t waddr = 0;
+static uint8_t rxs = 0, obyte = 0xFF, miso_r = 1; static int cmdn = 0; static uint32_t carg = 0; static bool idle_state = true;
+static void push(uint8_t b) { rq.push_back(b); }
+static void exec_cmd() {
+    switch (cmdn) {
+    case 0: idle_state = true; push(0xFF); push(0xFF); push(1); break;
+    case 8: push(0xFF); push(0xFF); push(1); push(0); push(0); push(1); push(0xAA); break;
+    case 55: push(0xFF); push(0xFF); push(idle_state ? 1 : 0); break;
+    case 41: push(0xFF); push(0xFF); acmd41++; if (acmd41 < 4) push(1); else { idle_state = false; push(0); } break;
+    case 58: push(0xFF); push(0xFF); push(0); push(0xC0); push(0xFF); push(0x80); push(0); break;
+    case 17: push(0xFF); push(0xFF); push(0); push(0xFF); push(0xFF); push(0xFE);
+             for (int j = 0; j < 512; j++) push((size_t)carg * 512 + j < card.size() ? card[(size_t)carg * 512 + j] : 0); push(0xAA); push(0xBB); break;
+    case 24: push(0xFF); push(0xFF); push(0); waddr = (size_t)carg * 512; mst = 2; break;
+    default: push(0xFF); push(0xFF); push(4); break;
+    }
+}
+static void rx_byte(uint8_t b) {
+    switch (mst) {
+    case 0: if ((b >> 6) == 1) { cmdn = b & 63; carg = 0; cb = 0; mst = 1; } break;
+    case 1: if (cb < 4) carg = (carg << 8) | b; cb++; if (cb == 5) { mst = 0; exec_cmd(); } break;
+    case 2: if (b == 0xFE) { mst = 3; wi = 0; } break;
+    case 3: if (waddr + wi < card.size()) card[waddr + wi] = b; wi++; if (wi == 512) { mst = 4; wi = 0; } break;
+    case 4: wi++; if (wi == 2) { push(5); for (int i = 0; i < 6; i++) push(0); push(0xFF); mst = 0; } break;
+    }
+}
+static uint8_t sck_p = 0, cs_p = 1;
+static void sd_step_pre(uint8_t& mosi_pre) { mosi_pre = t->sd_mosi; }
+static void sd_step_post(uint8_t mosi_pre) {
+    uint8_t sck = t->sd_clk, cs = t->sd_cs;
+    if (!cs && cs_p) { nbits = 0; obyte = 0xFF; miso_r = 1; }
+    if (!cs && sck && !sck_p) { rxs = (rxs << 1) | mosi_pre; nbits++; if (nbits == 8) rx_byte(rxs); }
+    if (!cs && !sck && sck_p) {
+        if (nbits == 8) { nbits = 0; if (rq_rd < rq.size()) obyte = rq[rq_rd++]; else obyte = 0xFF; miso_r = obyte >> 7; }
+        else miso_r = (obyte >> (7 - nbits)) & 1;
+    }
+    if (rq_rd > 65536 && rq_rd == rq.size()) { rq.clear(); rq_rd = 0; }
+    sck_p = sck; cs_p = cs; t->sd_miso = cs ? 1 : miso_r;
+}
+// ---------------- UART ----------------
+static const int BITCLK = 468;
+static std::vector<uint8_t> txq; static int tx_ph = -1; static long tx_t = 0; static uint16_t tx_sh = 0;
+static void kb_step() {
+    if (tx_ph < 0) { if (txq.empty()) { t->uart_rx = 1; return; } tx_sh = (uint16_t)(0x200 | (txq.front() << 1)); txq.erase(txq.begin()); tx_ph = 0; tx_t = 0; }
+    t->uart_rx = (tx_sh >> tx_ph) & 1;
+    if (++tx_t >= BITCLK) { tx_t = 0; if (++tx_ph >= 10) { tx_ph = -1; } }
+}
+static int rx_st = 0; static long rx_t = 0; static uint8_t rx_b = 0; static int rx_n = 0; static std::string line;
+static bool seen_f4fb = false; static double f4fb_at = 0;
+static void dbg_line(const std::string& l) {
+    double s = now / FCLK;
+    printf("[%9.3f] %s\n", s, l.c_str()); fflush(stdout);
+    if (!seen_f4fb && l.compare(0, 10, "MF4FB-F504") == 0) { seen_f4fb = true; f4fb_at = s; }
+}
+static void dbg_rx_step() {
+    int b = t->uart_tx;
+    if (rx_st == 0) { if (!b) { rx_st = 1; rx_t = 0; } return; }
+    rx_t++;
+    if (rx_st == 1) { if (rx_t == BITCLK / 2) { if (b) rx_st = 0; else { rx_st = 2; rx_t = 0; rx_n = 0; rx_b = 0; } } return; }
+    if (rx_t == BITCLK) {
+        rx_t = 0;
+        if (rx_n < 8) { rx_b |= (uint8_t)(b << rx_n); rx_n++; }
+        else { rx_st = 0; if (rx_b == '\n') { if (!line.empty()) dbg_line(line); line.clear(); } else if (rx_b != '\r') line += (char)rx_b; }
+    }
+}
+// ---------------- 照合用ハッシュ ----------------
+static FILE* hlog = nullptr; static uint64_t hv = 1469598103934665603ULL; static long tr_from = -1, tr_to = -1;
+static void hash_step() {
+    uint64_t w[3];
+    w[0] = (uint64_t)t->O_sdram_cs_n | (uint64_t)t->O_sdram_ras_n << 1 | (uint64_t)t->O_sdram_cas_n << 2 | (uint64_t)t->O_sdram_wen_n << 3 | (uint64_t)t->O_sdram_cke << 4
+         | (uint64_t)t->O_sdram_ba << 5 | (uint64_t)t->O_sdram_dqm << 7 | (uint64_t)t->O_sdram_addr << 11 | (uint64_t)t->sd_clk << 22 | (uint64_t)t->sd_mosi << 23 | (uint64_t)t->sd_cs << 24
+         | (uint64_t)t->uart_tx << 25 | (uint64_t)t->rs_tx << 26 | (uint64_t)t->led << 27;
+    w[1] = t->dq_pin; w[2] = 0;
+    for (int i = 0; i < 2; i++) { hv ^= w[i]; hv *= 1099511628211ULL; }
+    if (now >= tr_from && now <= tr_to) printf("TR %ld %011llx %08x ext=%d %08x\n", now, (unsigned long long)w[0], (unsigned)w[1], (int)t->dq_ext_en, (unsigned)t->dq_ext);
+    if (hlog && (now & 0xFFFF) == 0xFFFF) { fprintf(hlog, "%ld %016llx\n", now, (unsigned long long)hv); fflush(hlog); }
+}
+// ---------------- メイン ----------------
+static void tick() {
+    uint8_t mosi_pre; sd_step_pre(mosi_pre);
+    sdram_step(); kb_step();
+    t->sys_clk = 1; t->eval();
+    sd_step_post(mosi_pre); dbg_rx_step(); hash_step();
+    t->sys_clk = 0; t->eval();
+    now++;
+}
+int main(int argc, char** argv) {
+    Verilated::commandArgs(argc, argv);
+    std::string imgf;
+    for (int i = 1; i < argc; i++) if (!strncmp(argv[i], "+IMG=", 5)) imgf = argv[i] + 5;
+    FILE* f = fopen(imgf.c_str(), "rb"); if (!f) { puts("IMG open error"); return 2; }
+    fseek(f, 0, SEEK_END); long isz = ftell(f); fseek(f, 0, SEEK_SET); card.assign(isz, 0); if (fread(card.data(), 1, isz, f) != (size_t)isz) puts("IMG short read"); fclose(f);
+    const double TMAX = getenv("TMAX") ? atof(getenv("TMAX")) : 70.0;
+    std::string keyat = getenv("KEYAT") ? getenv("KEYAT") : "1:0d,7:0d,13:0d";
+    struct K { double at; uint8_t b; bool sent; }; std::vector<K> keys;
+    for (size_t p = 0; p < keyat.size();) { size_t q = keyat.find(',', p); std::string e = keyat.substr(p, q == std::string::npos ? std::string::npos : q - p);
+        size_t c = e.find(':'); if (c != std::string::npos) keys.push_back({atof(e.substr(0, c).c_str()), (uint8_t)strtol(e.substr(c + 1).c_str(), 0, 16), false});
+        if (q == std::string::npos) break; p = q + 1; }
+    if (getenv("HASHLOG")) hlog = fopen(getenv("HASHLOG"), "w");
+    if (getenv("TRACE")) sscanf(getenv("TRACE"), "%ld:%ld", &tr_from, &tr_to);
+    t = new VTOP;
+    t->sys_clk = 0; t->s1 = 0; t->s2 = 0; t->hdmi_hpd = 0; t->sd_miso = 1; t->uart_rx = 1; t->rs_rx = 1; t->dq_ext = 0; t->dq_ext_en = 0;
+    t->eval();
+    const long nmax = (long)(TMAX * FCLK);
+    while (now < nmax) {
+        tick();
+        if (seen_f4fb) { double s = now / FCLK; for (auto& k : keys) if (!k.sent && s >= f4fb_at + k.at) { k.sent = true; txq.push_back(k.b); printf("[%9.3f] KEY %02X\n", s, k.b); } }
+    }
+    printf("end t=%.3f s, SDRAM model errors %ld\n", now / FCLK, sd_errs);
+    delete t; return 0;
+}

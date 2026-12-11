@@ -1,4 +1,4 @@
-// tn20k_top_v0.20.sv  版: 0.20（v0.19 から: 調査用。DUTYDA を独立のレジスタ duty_r にし、キーボード UART に 0xD0-0xDF を送ると DUTYDA = 下位 4 ビットにしてソフトリセット。0xEx は従来どおり PSDA = x、DUTYDA = x+8。同じ配置配線でデューティだけを変えて比べるため。注: 0xD0-0xDF はキー入力に使えない）
+// tn20k_top_v0.20.sv  版: 0.20（v0.19 から: sub バス追跡ダンプ。キーボード UART の 0xFA で "[TR]"〜"[/TR]" を出す。top v0.30 / dbg_pc_tx v0.8 / sub v0.12 / kbd v0.6）
 // tn20k_top_v0.19.sv  版: 0.19（v0.18 から: (1) 動的位相で DUTYDA を PSDA+8（mod 16）にしてデューティ 50% を保つ（UG286: 動的時の DutyCycle = (DUTYDA-PSDA) mod 16 / 16。v0.18 は DUTYDA=8 固定で PSDA 7/8/9 のデューティが 1/16・0・15/16 = 非対応だった）。(2) 既定位相を D（292.5 度）にする。core = main_top v0.28 / sdram_ctrl v0.6）
 // tn20k_top_v0.18.sv  版: 0.18（v0.17 から: SDRAM クロック位相を実行中に変更可能にした（rPLL の動的位相 DYN_DA_EN）。キーボード UART に 0xE0-0xEF を送ると PSDA = 下位 4 ビットにしてシステムを約 20 ms リセット、0xFB はリセットだけ。JTAG で書き換えずに位相掃引・起動率試験をするため）
 // tn20k_top_v0.17.sv  版: 0.17（v0.16 から: sdram_ctrl v0.5（DQ 入力を IOB レジスタで受ける）と SDRAM の入出力レジスタを IOB に置く P&R 設定に合わせて版を改める。PSDA は位相掃引で決める（既定は従来の "1000"）
@@ -40,11 +40,11 @@ module tn20k_top #(parameter SDRAM_PSDA = "1101", parameter [3:0] SDRAM_PSDA_V =
     // ---------------- クロック ----------------
     wire sys54, sdclk54, lock1, clk126, lock2, pclk;
     wire buzzer;
-    reg [3:0] psda_r = SDRAM_PSDA_V; reg [3:0] duty_r = SDRAM_PSDA_V + 4'd8;   // v0.20: DUTYDA を独立に   // SDRAM クロック位相（動的。0xE0-0xEF で変更）
+    reg [3:0] psda_r = SDRAM_PSDA_V;   // SDRAM クロック位相（動的。0xE0-0xEF で変更）
     rPLL #(.FCLKIN("27"), .DYN_IDIV_SEL("false"), .IDIV_SEL(0), .DYN_FBDIV_SEL("false"), .FBDIV_SEL(1), .DYN_ODIV_SEL("false"), .ODIV_SEL(16), .PSDA_SEL(SDRAM_PSDA), .DYN_DA_EN("true"), .DUTYDA_SEL("1000"),
            .CLKOUT_FT_DIR(1'b1), .CLKOUTP_FT_DIR(1'b1), .CLKOUT_DLY_STEP(0), .CLKOUTP_DLY_STEP(0), .CLKFB_SEL("internal"), .CLKOUT_BYPASS("false"), .CLKOUTP_BYPASS("false"), .CLKOUTD_BYPASS("false"),
            .DYN_SDIV_SEL(2), .CLKOUTD_SRC("CLKOUT"), .CLKOUTD3_SRC("CLKOUT"), .DEVICE("GW2AR-18C"))
-        pll1(.CLKIN(sys_clk), .CLKFB(1'b0), .RESET(1'b0), .RESET_P(1'b0), .FBDSEL(6'b0), .IDSEL(6'b0), .ODSEL(6'b0), .PSDA(psda_r), .DUTYDA(duty_r), .FDLY(4'b1111),   // v0.19: デューティ 50%
+        pll1(.CLKIN(sys_clk), .CLKFB(1'b0), .RESET(1'b0), .RESET_P(1'b0), .FBDSEL(6'b0), .IDSEL(6'b0), .ODSEL(6'b0), .PSDA(psda_r), .DUTYDA(psda_r + 4'd8), .FDLY(4'b1111),   // v0.19: デューティ 50%
              .CLKOUT(sys54), .CLKOUTP(sdclk54), .CLKOUTD(), .CLKOUTD3(), .LOCK(lock1));
     rPLL #(.FCLKIN("27"), .DYN_IDIV_SEL("false"), .IDIV_SEL(2), .DYN_FBDIV_SEL("false"), .FBDIV_SEL(13), .DYN_ODIV_SEL("false"), .ODIV_SEL(4), .PSDA_SEL("0000"), .DYN_DA_EN("false"), .DUTYDA_SEL("1000"),
            .CLKOUT_FT_DIR(1'b1), .CLKOUTP_FT_DIR(1'b1), .CLKOUT_DLY_STEP(0), .CLKOUTP_DLY_STEP(0), .CLKFB_SEL("internal"), .CLKOUT_BYPASS("false"), .CLKOUTP_BYPASS("false"), .CLKOUTD_BYPASS("false"),
@@ -57,8 +57,7 @@ module tn20k_top #(parameter SDRAM_PSDA = "1101", parameter [3:0] SDRAM_PSDA_V =
     reg [20:0] srst = 21'd0; wire [7:0] cr_d; wire cr_v, cr_pe, cr_fe;
     uart_rx cr(.clk(sys54), .rst_n(lock1), .rx(uart_rx), .div(16'd468), .dl(2'd3), .pen(1'b0), .podd(1'b0), .data(cr_d), .valid(cr_v), .perr(cr_pe), .ferr(cr_fe));
     always @(posedge sys54) begin
-        if (cr_v && cr_d[7:4] == 4'hE) begin psda_r <= cr_d[3:0]; duty_r <= cr_d[3:0] + 4'd8; srst <= 21'h1FFFFF; end
-        else if (cr_v && cr_d[7:4] == 4'hD) begin duty_r <= cr_d[3:0]; srst <= 21'h1FFFFF; end   // v0.20
+        if (cr_v && cr_d[7:4] == 4'hE) begin psda_r <= cr_d[3:0]; srst <= 21'h1FFFFF; end
         else if (cr_v && cr_d == 8'hFB) srst <= 21'h1FFFFF;
         else if (srst != 0) srst <= srst - 21'd1;
     end
@@ -66,7 +65,7 @@ module tn20k_top #(parameter SDRAM_PSDA = "1101", parameter [3:0] SDRAM_PSDA_V =
     always @(posedge sys54 or negedge rst_in) if (!rst_in) rs <= 4'b0000; else rs <= {rs[2:0], 1'b1};
     wire rst_n = rs[3];
     // ---------------- 本体 ----------------
-    wire [9:0] tb, tg, tr; wire sdoe; wire [31:0] sdo; wire sd_cke; wire [15:0] cpu_pc, sub_pc; wire cpu_unimpl, sub_unimpl; wire [47:0] dbg_fdc; wire [31:0] dbg_key; wire [71:0] dbg_hw; wire [1:0] act; wire scr_req; wire gb_req; wire [7:0] gb_a; wire [23:0] gb_d; wire [47:0] dbg_int; wire [7:0] scr_cols, scr_rows, scr_d; wire [10:0] scr_start, scr_a;
+    wire [9:0] tb, tg, tr; wire sdoe; wire [31:0] sdo; wire sd_cke; wire [15:0] cpu_pc, sub_pc; wire cpu_unimpl, sub_unimpl; wire [47:0] dbg_fdc; wire [31:0] dbg_key; wire [71:0] dbg_hw; wire [1:0] act; wire scr_req; wire gb_req; wire [7:0] gb_a; wire [23:0] gb_d; wire [47:0] dbg_int; wire tr_req; wire [6:0] tr_a, tr_wp; wire [31:0] tr_q; wire [7:0] scr_cols, scr_rows, scr_d; wire [10:0] scr_start, scr_a;
     wire [7:0] ld_dout, ldr_status; wire hs, vs, de, fr, ldr_done, mdc_irq, ptm_irq, ptm_o1, main_firq, beep, sdram_ready, w_ovr;
     fm11_main_top #(.CE_PERIOD(27), .CLKS_PER_US(54), .FDC_FAST(0), .SDRAM_INIT(10800)) core(
         .clk(sys54), .rst_n(rst_n), .dip(DIP_INIT),
@@ -76,7 +75,7 @@ module tn20k_top #(parameter SDRAM_PSDA = "1101", parameter [3:0] SDRAM_PSDA_V =
         .sck(sd_clk), .mosi(sd_mosi), .miso(sd_miso), .cs_n(sd_cs),
         .ldr_done(ldr_done), .ldr_status(ldr_status), .mdc_irq(mdc_irq), .ptm_irq_o(ptm_irq), .ptm_o1(ptm_o1), .buzzer(buzzer), .kbd_rx(uart_rx), .rs_rxd(rs_rx), .rs_txd(rs_tx),
         .pclk(pclk), .tmds_b(tb), .tmds_g(tg), .tmds_r(tr), .vid_hs(hs), .vid_vs(vs), .vid_de(de), .vid_frame(fr), .main_firq(main_firq), .beep(beep),
-        .sub_pc(sub_pc), .sub_unimpl(sub_unimpl), .cpu_pc(cpu_pc), .cpu_unimpl(cpu_unimpl), .dbg_fdc(dbg_fdc), .dbg_key(dbg_key), .dbg_hw(dbg_hw), .act(act), .scr_req(scr_req), .scr_cols(scr_cols), .scr_rows(scr_rows), .scr_start(scr_start), .scr_a(scr_a), .scr_d(scr_d), .gb_req(gb_req), .gb_a(gb_a), .gb_d(gb_d), .dbg_int(dbg_int));
+        .sub_pc(sub_pc), .sub_unimpl(sub_unimpl), .cpu_pc(cpu_pc), .cpu_unimpl(cpu_unimpl), .dbg_fdc(dbg_fdc), .dbg_key(dbg_key), .dbg_hw(dbg_hw), .act(act), .scr_req(scr_req), .scr_cols(scr_cols), .scr_rows(scr_rows), .scr_start(scr_start), .scr_a(scr_a), .scr_d(scr_d), .gb_req(gb_req), .gb_a(gb_a), .gb_d(gb_d), .dbg_int(dbg_int), .tr_req(tr_req), .tr_a(tr_a), .tr_q(tr_q), .tr_wp(tr_wp));
     // ---------------- 動作 LED（ローダ完了後）----------------
     // 各アクセスを約 0.1 秒（2^23 クロック）引き延ばして点灯。メイン/サブ CPU は PC が変化している間だけ点灯（長く HALT/CWAI で PC が止まると消灯）。
     reg [22:0] st_f, st_h, st_s, st_m; reg [15:0] pm_q, ps_q; reg [25:0] hb;
@@ -90,7 +89,7 @@ module tn20k_top #(parameter SDRAM_PSDA = "1101", parameter [3:0] SDRAM_PSDA_V =
     wire [5:0] led_run = {st_f != 0, st_h != 0, st_s != 0, st_m != 0, sdram_ready, hb[25]};   // LED5..LED0
     assign led = ~(ldr_done ? led_run : {ldr_status[1:0], ldr_done, sdram_ready, lock2, lock1});   // 負論理。ローダ中は下位 2 ビットに状態コード（01 実行中、02 SD 異常 …）。完了後は動作表示
     beep_i2s bz(.clk(sys54), .rst_n(rst_n), .gate(beep), .lvl(buzzer & ~beep), .pa_en(pa_en), .bck(hp_bck), .ws(hp_ws), .din(hp_din));
-    dbg_pc_tx dbg(.clk(sys54), .rst_n(rst_n), .mpc(cpu_pc), .spc(sub_pc), .flg({sub_unimpl, cpu_unimpl, ldr_done, sdram_ready, 4'b0000}), .ex(dbg_fdc), .ex2(dbg_key), .ex3(dbg_hw), .ex4(dbg_int), .gb_req(gb_req), .gb_a(gb_a), .gb_d(gb_d), .scr_req(scr_req), .scr_cols(scr_cols), .scr_rows(scr_rows), .scr_start(scr_start), .scr_a(scr_a), .scr_d(scr_d), .tx(uart_tx));
+    dbg_pc_tx dbg(.clk(sys54), .rst_n(rst_n), .mpc(cpu_pc), .spc(sub_pc), .flg({sub_unimpl, cpu_unimpl, ldr_done, sdram_ready, 4'b0000}), .ex(dbg_fdc), .ex2(dbg_key), .ex3(dbg_hw), .ex4(dbg_int), .tr_req(tr_req), .tr_wp(tr_wp), .tr_a(tr_a), .tr_q(tr_q), .gb_req(gb_req), .gb_a(gb_a), .gb_d(gb_d), .scr_req(scr_req), .scr_cols(scr_cols), .scr_rows(scr_rows), .scr_start(scr_start), .scr_a(scr_a), .scr_d(scr_d), .tx(uart_tx));
     assign O_sdram_cke = sd_cke; assign O_sdram_clk = sdclk54;
     assign IO_sdram_dq = sdoe ? sdo : 32'bz;
     // ---------------- TMDS シリアライザ ----------------
