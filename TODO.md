@@ -3,8 +3,9 @@
 
 | No. | 内容 | 状態 | 備考 |
 |---|---|---|---|
-| B | DEMO の暴走の**原因の特定**。旧 p1（暴走する配置）に追跡回路（sub_trace）を載せ、暴走の直前の 128 件を記録する。再ビルドで配置が変わり症状が消える場合は、配置の種を変えて、暴走するビルドを探す。疑い: 先読みバッファ（`pf_*`）の競合、sub ROM の SDRAM 読み出しのタイミング | 未着手（任意） | `docs/FM11AD2P_bsram_collision_postmortem_v0.2.md` §9、`docs/FM11AD2P_subtrace_design_v0.1.md` |
-| B0 | **B の前に**: 追跡版・配置 0（二重読みなし）を DEMO で走らせる。止まれば二重読みの効果の証拠。止まらなければ効果は未証明 | 保留（実機試験の可否をユーザー確認中） | v0.13 は追跡回路を含むので、対照が必要 |
+| B | DEMO の暴走の**原因の特定**。旧 p1（暴走する配置）に追跡回路（sub_trace）を載せ、暴走の直前の 128 件を記録する。再ビルドで配置が変わり症状が消える場合は、配置の種を変えて、暴走するビルドを探す。疑い: 先読みバッファ（`pf_*`）の競合、sub ROM の SDRAM 読み出しのタイミング | 未着手（任意） | `docs/FM11AD2P_bsram_collision_postmortem_v0.3.md` §9、`docs/FM11AD2P_subtrace_design_v0.1.md` |
+| B0 | 追跡版・配置 0（二重読みなし）の DEMO 試験 | **済**（700 秒止まらず。二重読みの効果は分離できない） | `docs/FM11AD2P_doubleread_design_v0.3.md` §7 |
 | B1 | v0.12 に故障注入（`INJECT=1`）して、対照が壊れることを確かめる | 未着手 | `rtl/tn20k/test/run_tn20k_vl_v0.7.sh` |
-| C | Matenro（Z80）移植（案 Z2）。S0 ベース位置の確認 → S1 単体試験 → S2 回帰＋ hello.com → S3 資源・タイミング → S4 実機 | 着手（S0） | `docs/FM11AD2P_matenro_port_study_v0.4.md` |
+| C0 | フラッシュを v0.14（追跡なし・二重読みあり）に書き換えるか（いまは v0.13 配置 1） | **済**（12-12、v0.14 配置 1 を書き込み、再構成 3 回と F-BASIC 応答を確認） | `build/fm11_tn20k_top0.21_core0.31_sub0.14_doubleread_notrace_place1_20261212.fs` |
+| C | Matenro（Z80）移植（案 Z2）。S0 ベース位置の確認（完了）→ S1 単体試験 → S2 回帰＋ hello.com → S3 資源・タイミング → S4 実機 | S0 完了。**土台は v0.14**。S1 へ進める | `docs/FM11AD2P_matenro_port_study_v0.5.md` |
 | D | 書き込み直後の最初の再構成が、1 回だけローダで止まった件の再発確認 | 観察中 | `kaizen.txt` 2026-12-12 |
