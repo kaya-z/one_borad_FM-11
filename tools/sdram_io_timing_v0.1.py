@@ -5,7 +5,7 @@
 # 背景: Gowin の STA は内蔵 SDRAM のポートに I/O 制約を付けると P&R が落ちる（1.9.11.03 教育版）ため、STA の代わりに SDF を読む。
 # 使い方: sdram_io_timing_v0.1.py <fm11.sdf> [--tac 5.4] [--toh 2.5] [--tis 1.5] [--tih 0.8] [--tlz 1.0] [--thz 5.4]
 # 時刻の原点: PLL の CLKOUT（sys54）の立ち上がり（PLL 出力ピン）。CLKOUTP は PSDA*T/16 遅れる（UG286 表 5-7）。
-# 前提（設計文書 docs/FM11AD2P_sdram_timing_verify_v0.1.md §2 に根拠）:
+# 前提（設計文書 docs/old/FM11AD2P_sdram_timing_verify_v0.1.md §2 に根拠）:
 #   - SDRAM の CL=2、BL=1。READ を取り込んだ SDRAM のエッジ E から、データは E+(CL-1)T+tAC 〜 E+CL*T+tOH の間有効。
 #   - sdram_ctrl（v0.5/v0.6）は READ を登録したエッジ n から数えて n+3 のエッジで IOB の dq_q に取り込む（RD_SMP=CL+2、dq_q 経由）。
 #   - FPGA のパッドと SDRAM ダイの間（パッケージ内）の遅延は、クロックと信号で等しいとみなす（相殺）。
