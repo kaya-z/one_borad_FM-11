@@ -91,6 +91,22 @@ Z80 ボード（64KB 独立）
 - ファイルの届け方: キー入力で送る方式（遅く、取りこぼしあり）をやめ、**ディスク・イメージにファイルを書き込む**方式に変えた（`os9/mkimg_os9_v0.1.sh`。Fm11gtk で OS-9 を起動してイメージの中に作る）。出力 `build/os92hd00_xlink_v0.1.img` は、別に起動して `x0`・`xlink`・`xtest` を `load` できることを確認した。
 - **実機（SRAM、`build/os92hd00_xlink_v0.1.img` を SD に置いて OS-9 を起動）で、`xtest` の 3 項目がすべて OK**（ID = 1、窓の書き・読み戻し、M2S0 → 実 Z80 → S2M0 = `$42`。外部動作ヨシ）。X1 完了。割り込み経由の待ち（IEN と `*IRQ9`）は、`xtest` が STAT のポーリングで足りた（XWait は先に STAT を見る）ため、割り込みの経路そのものは未試験。
 
+## 5.3 X2 xrun（2026-12-12）
+
+- 作成: `os9/xrun_v0.1.asm`（710 バイト。Matenro の `xrun` の窓版）、Z80 の試験プログラム `os9/sumz80_v0.1.asm`（91 バイト。Matenro の `sumz80` を本機のポートに直したもの。`$04` = M2S0 読み、`$08`/`$09` = S2M0/S2M1 書き、`$00` = ack、`$01` = 6809 へドアベル）。
+- 使い方: `xrun [-l=hex] ファイル [n]`。`n` を付けると、Z80 の ready を待ち、M2S0 = n、DOOR を鳴らし、S2M0-3 を表示する。
+- `xlink` の変更: TERM は、Z80 を止めず（RUN を残し）、IEN だけ落とす。`xrun` が終わっても Z80 は走り続ける。再び `/x0` を開くと、INIT がリセットする。
+- エミュレータ（私的な複製の窓モデルと、sumz80 を模した応答）での試験: `xrun sumz80 10` → `reply: 37 00 00 00`、`200` → `84 4E 00 00`、`n` なし → `Z80 started`。
+- **実機（SRAM）で確認**: `xrun /d0/sumz80 10` → `reply: 37 00 00 00`、`200` → `84 4E 00 00`（外部動作ヨシ）。実機では、ドアベルを待つ `SS.XWait` が、実際に IEN を入れて `*IRQ9` で起こされる経路（X1 では通っていない）を初めて使い、これが通った。
+- イメージ: `build/os92hd00_xlink_v0.2.img`（x0、xlink、xtest、xrun、sumz80 入り）。
+
+## 5.4 X3 cpm（2026-12-12）
+
+- 作成: `os9/cpm/cpm_v0.1.asm`（8215 バイト）、`cpmengine_v0.1.asm`・`cpmdefs_v0.1.asm`・`cpmdata_v0.1.asm`（Matenro の `os9/cpm` から。MIT）、`z80shim_v0.1.asm`・`shims_v0.1.inc`（Z80 側の BDOS 入口。ドアベルを `OUT (01H)` に変更）、試験用 `os9/hello_v0.1.asm`（BDOS 9・1・2 を使う .COM）。
+- 変更点: Z80 専用（8088・68K・グラフィックと、その分岐を除いた）。レジスタ直アクセスをやめ、ドライバ `/x0` の XInfo・XCtl・XAck・XWait と、窓の XPut・XGet に置き換えた（番地は 16 ビット）。`/x0` が開けなければ `no Z80 or 8088 sub CPU`。
+- エミュレータの Z80 は偽（模擬応答）で、BDOS の往復は試験できない。a09 でエラー 0 までを確認。**実機（SRAM）で `cpm /d0/hello` が動作**（Hello 表示、1 文字入力と出力、bye、プロンプトへ復帰。外部動作ヨシ）。
+- イメージ: `build/os92hd00_xlink_v0.3.img`（x0、xlink、xrun、sumz80、cpm、hello 入り）。実機の手順: `load /d0/x0`、`load /d0/xlink`、`load /d0/cpm`、`cpm /d0/hello`。
+
 ## 6. 版
 
 | 版 | 日付 | 内容 |
