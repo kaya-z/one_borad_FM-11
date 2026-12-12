@@ -107,6 +107,24 @@ Z80 ボード（64KB 独立）
 - エミュレータの Z80 は偽（模擬応答）で、BDOS の往復は試験できない。a09 でエラー 0 までを確認。**実機（SRAM）で `cpm /d0/hello` が動作**（Hello 表示、1 文字入力と出力、bye、プロンプトへ復帰。外部動作ヨシ）。
 - イメージ: `build/os92hd00_xlink_v0.3.img`（x0、xlink、xrun、sumz80、cpm、hello 入り）。実機の手順: `load /d0/x0`、`load /d0/xlink`、`load /d0/cpm`、`cpm /d0/hello`。
 
+## 5.5 X3 続き: 純正 CP/M ツールの実機試験（2026-12-12）
+
+- イメージ `build/os92hd00_cpm_v0.2.img`（`private/CPM` の asm・ddt・ed・pip・stat・load・dump0 入り）。実機（SRAM）で次を確認（外部動作ヨシ）: `stat`（`A: R/W, Space: 3984k`）、`asm`（`dump.asm` のアセンブル）、`load`、`pip`（テキスト・バイナリのコピー）、`ed`（`copy.asm` の編集）、`dump0`（元の DUMP.COM。`hello` の 16 進表示が正しい）、`ddt`（`d`・`l`・`g`）。
+- 不具合に見えたもの: `dump.asm` から作った `dump.com` が暴走。原因は、アーカイブの `DUMP.ASM` 自体が壊れていたこと（OPNMSG 以降が `E5` の連続）で、`cpm` の不具合ではない。
+- 実機の操作は、画面ダンプ（キーボード UART に `0xFD`、デバッグ UART に `[SCR]`）を私が読んで進める。
+- Turbo Pascal 3.01A（`build/os92hd00_turbo_v0.1.img`、`cpm turbo.com`）: 起動（Microbee VDU、メニュー表示）、`w cmdlin` で読み込み、`r` でコンパイル（27 行、コード 78 バイト）と実行、`q` で OS-9 に戻る、まで実機で確認（外部動作ヨシ）。追加の確認: 自作の `fact.pas`（OS-9 の build で作成）の結果表示（`Sum 1..10 = 55`、`1 squared = 1` ... `5 squared = 25`）。未試験: エディタ（`e`）、ファイルの保存（`s`）、`TURBO.OVR` を使う機能。
+
+## 5.6 Turbo Pascal の保存の不具合と修正（2026-12-12）
+
+- 症状: Turbo の `s`（保存）で `Directory full`。
+- 原因（cpm 側の 2 点）:
+  1. テキスト変換用の一時ファイル名 `$CPMT1` を、純正 OS-9 L2 は作れない。作成に失敗すると、テキスト（`.PAS` など）が、バイナリの共有パスとして扱われていた（保存したファイルに `^Z` の埋めが残る）。
+  2. 共有表の項目を消す `shkill` が、開いたままのパスを閉じていなかった。Turbo は読んだファイルを閉じず、FCB を作り直して名前変更（BDOS 23）するので、元ファイルの削除が `E$Share`（#253）になった。
+- 修正（`os9/cpm/cpmengine_v0.1.asm`）: 一時ファイル名を `ZCPMT1`〜に変更。`shkill` で開いたままのパスを閉じる。名前変更の中で `E$Share` なら、表にある開いたパスを全部閉じて再試行（`closeall`）。名前変更の前に FCB を閉じる。
+- 調べ方: シミュレータ担当が Fm11gtk に Z80 ボードのモデル（`src/Z80Bd.cpp`、実 Z80 を実行）を追加し、エミュレータで再現できた。開いたパスと閉じたパスをメモリに記録し、ディスク・イメージから取り出して原因を確定した。`--keys` の待ち記号 `~` も追加された。
+- 確認: エミュレータで保存（`FACT.PAS` と `FACT.BAK`、OS-9 のテキスト形式）。実機（SRAM、`build/os92hd00_turbo_v0.6.img`）で、編集（`e`、`^KD`）、保存（`s`）、翻訳、`list FACT.PAS` で編集した行を含む正しい内容（外部動作ヨシ）。
+- 残り: CP/M ツールのイメージ（`build/os92hd00_cpm_v0.2.img`）は、旧 cpm のまま。テキストの扱いが変わったので、asm・ed・pip を新 cpm で試し直す。
+
 ## 6. 版
 
 | 版 | 日付 | 内容 |

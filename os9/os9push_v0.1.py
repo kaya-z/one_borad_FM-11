@@ -26,6 +26,8 @@ def main():
         script.append('build %s.s' % name)
         script += recs
         script.append('')                        # 空行で build を終える
+        if os.environ.get('REPLACE'):
+            script.append('del %s' % name)       # REPLACE=1: 既存のファイルを置き換える
         script.append('exbin %s.s %s' % (name, name))
         script.append('del %s.s' % name)
     if dry:

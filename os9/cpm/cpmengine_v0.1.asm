@@ -563,7 +563,7 @@ dbgout   leay  iobuf+64,u
 * that file (so sequential and random access both work).  When a file that was changed is closed, the
 * temporary file is converted back (CR LF -> CR, up to the first ^Z) into the real file.
 tmpname  leax  tname,u               name of temp file number B
-         lda   #'$'
+         lda   #'Z'                  v0.1.4: 純正 OS-9 L2 は $ で始まる名前を作れない（作成に失敗するとテキストがバイナリ扱いになっていた）
          sta   ,x+
          lda   #'C'
          sta   ,x+
@@ -591,6 +591,44 @@ al1      lda   2,x
          orcc  #1
          rts
 al2      andcc #$FE
+         rts
+
+* v0.1.2: 開いているテキストファイル（tslots）と共有パス（shtab）を全部閉じる
+closeall ldb   #1
+ca1      pshs  b
+         lbsr  tsx
+         lda   2,x
+         bpl   ca2
+         ldb   ,s
+         lbsr  tcls
+ca2      puls  b
+         incb
+         cmpb  #NT+1
+         bne   ca1
+         leax  slots,u               テキストの読み用スロット（S_MODE != 0 は開いている）
+         ldb   #NSLOT
+ca5      tst   S_MODE,x
+         beq   ca6
+         pshs  x,b
+         lda   S_PATH,x
+         os9   I$Close
+         puls  x,b
+         clr   S_MODE,x
+ca6      leax  SLOTSZ,x
+         decb
+         bne   ca5
+         leax  shtab,u
+         ldb   #NSH
+ca3      tst   1,x
+         beq   ca4
+         pshs  x,b
+         lda   ,x
+         os9   I$Close
+         puls  x,b
+         clr   1,x
+ca4      leax  SHSZ,x
+         decb
+         bne   ca3
          rts
 
 * X = the name of the text file number B
@@ -1917,6 +1955,10 @@ shd3      dec   1,x
 * shkill: the file of this name is made or deleted: forget the entry (the FCBs that have the path close it as usual)
 shkill   lbsr  shfind
          bcs   shk9
+         lda   ,x                    v0.1.4: 開いたままのパスを閉じる（Turbo は閉じずに FCB を作り直して名前変更する。閉じないと元ファイルの削除が E$Share）
+         pshs  x
+         os9   I$Close
+         puls  x
          clr   1,x
 shk9      rts
 
@@ -2193,6 +2235,7 @@ f_delete lbsr  getfcb
 * is not there, or the new name exists already).  (Turbo Pascal renames the source to .BAK when it saves.)
 f_rename lbsr  getfcb
          lbsr  rnclose
+         lbsr  f_close               v0.1.1: Turbo は読んだ FCB を閉じずに名前変更する。その FCB の開いたパスを閉じる（でないと元ファイルの削除が E$Share）
          lbsr  mkname
          lbsr  shkill
          leax  pname,u
@@ -2219,8 +2262,15 @@ rn2      lda   ,x+
 rn3      lda   #READ.
          leax  cbuf,u
          os9   I$Open
+         bcc   rn3ok
+         cmpb  #E$Share              v0.1.2: 古いファイルが書き込みで開いたまま（Turbo は閉じずに名前変更する）: 開いているものを全部閉じて、もう一度
+         lbne  fo_err
+         lbsr  closeall
+         lda   #READ.
+         leax  cbuf,u
+         os9   I$Open
          lbcs  fo_err
-         sta   tmp8,u
+rn3ok    sta   tmp8,u
          lda   #UPDAT.
          ldb   #READ.+WRITE.+PREAD.+PWRIT.
          leax  pname,u
@@ -2252,8 +2302,15 @@ rn7      pshs  b                     the end of the file (E$EOF), or an error
          lda   #UPDAT.
          leax  cbuf,u
          os9   I$Delete
+         bcc   rn8
+         cmpb  #E$Share              v0.1.3: 元のファイルがまだ開いている: 開いているパスを全部閉じて、もう一度
+         lbne  fo_err
+         lbsr  closeall
+         lda   #UPDAT.
+         leax  cbuf,u
+         os9   I$Delete
          lbcs  fo_err
-         rts
+rn8      rts
 
 f_rdseq  lbsr  getfcb
          lda   fcb+F_PATH,u

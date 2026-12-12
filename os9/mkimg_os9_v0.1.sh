@@ -15,7 +15,9 @@ python3 "$H/os9push_v0.1.py" --dry /dev/null "$@" | grep -v '^chars' > "$W/scrip
 python3 - "$W/script" > "$W/keys" <<'P'
 import sys
 L=[l.rstrip('\n') for l in open(sys.argv[1])]
-L=[l for i,l in enumerate(L) if not (l.startswith('del ') and i+1<len(L) and L[i+1].startswith('build '))]   # 書き込み前の del は不要
+import os
+if not os.environ.get('REPLACE'):   # REPLACE=1: 既存のファイルを置き換える（del を残す）
+    L=[l for i,l in enumerate(L) if not (l.startswith('del ') and i+1<len(L) and L[i+1].startswith('build '))]   # 書き込み前の del は不要
 print('||||||||||'+'|'.join(L)+'|dir|', end='')
 P
 "$FM11" --mute --fast --headless "$FRAMES" "$W/out.ppm" -f0 "$W/img" --keyat 2800 --keygap 14 --keys "$(cat "$W/keys")" --text "$W/out.txt" 2> "$W/err" || true
