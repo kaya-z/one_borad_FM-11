@@ -29,3 +29,6 @@ spec.md
 # 生成物
 __pycache__/
 *.pyc
+
+# 2026-12-12 外部の RTL（TV80 など。取得元と版は ext/*/FETCHED.txt）。リポジトリには入れない
+ext/
