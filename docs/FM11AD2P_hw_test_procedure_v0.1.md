@@ -30,7 +30,7 @@ FM11.CFG（任意。無ければ既定 DIP = `$BF`、MODE = 0）: `DIP=$BF`（�
 | 0 | 本体を USB で接続（**接続ヨシ!**）。`openFPGALoader -m <.fs>`（SRAM）で書く | 書き込み成功 | `lsusb`/`dmesg` で認識を確認。フラッシュ（`-f`）には書かない |
 | 1 | LED を見る（負論理で点灯 = 1）: LED0 = PLL1 ロック、LED1 = PLL2 ロック、LED2 = SDRAM 初期化済み、LED3 = ローダ完了、LED4/5 = ローダ状態コードの下位 2 ビット（完了後は cpu_unimpl / sub_unimpl） | LED0,1,2 が点灯 | LED0/1 無し: クロック。LED2 無し: SDRAM（`SDRAM_PSDA` を `0100`/`1100` へ変えて再合成） |
 | 2 | SD カードを挿して S1（リセット）を押す。HDMI にローダ画面 | `FM-11 LOADER v0.1` / `SD CARD OK` / `FAT32 OK` / 各 ROM の CRC が OK（BOOT 341674C8（AD2+。EX 用は 447CAA6F）、SUBSYSE AC2E9EC0（AD2+）、SUBSYS FD5FAE89（AD2+））/ `FD0.IMG EXTENTS 01 TYPE 01` | 画面が出ない: HDMI（HPD、モニタ対応）。SD 異常: LED の状態コード 02 |
-| 3 | 約 4〜10 秒（実機は FDC_FAST=0 のため FD 読み込みはシミュレーションより遅い）待つ | FM-11 のブート画面（IPL が走る）。LED3 点灯 | 画面が止まる: 状態コードと cpu_unimpl/sub_unimpl LED |
+| 3 | 約 4〜10 秒（FDC_FAST=0 の版では、FD 読み込みはシミュレーションより遅い。2026-12-13 以降の版（トップ v0.22）は FDC_FAST=1 で速い）待つ | FM-11 のブート画面（IPL が走る）。LED3 点灯 | 画面が止まる: 状態コードと cpu_unimpl/sub_unimpl LED |
 | 4 | キー入力（BL616 USB シリアルから） | 文字が表示される | 70 ピン、ボーレート |
 | 5 | RS232C: 27-28 を短絡、ソフトから COM0 へ送受信 | ループバックで受信 | ピン 27/28 |
 | 6 | 外部機器（端末）と RS232C | **外部動作ヨシ!** | |
