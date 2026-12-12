@@ -123,7 +123,7 @@ Z80 ボード（64KB 独立）
 - 修正（`os9/cpm/cpmengine_v0.1.asm`）: 一時ファイル名を `ZCPMT1`〜に変更。`shkill` で開いたままのパスを閉じる。名前変更の中で `E$Share` なら、表にある開いたパスを全部閉じて再試行（`closeall`）。名前変更の前に FCB を閉じる。
 - 調べ方: シミュレータ担当が Fm11gtk に Z80 ボードのモデル（`src/Z80Bd.cpp`、実 Z80 を実行）を追加し、エミュレータで再現できた。開いたパスと閉じたパスをメモリに記録し、ディスク・イメージから取り出して原因を確定した。`--keys` の待ち記号 `~` も追加された。
 - 確認: エミュレータで保存（`FACT.PAS` と `FACT.BAK`、OS-9 のテキスト形式）。実機（SRAM、`build/os92hd00_turbo_v0.6.img`）で、編集（`e`、`^KD`）、保存（`s`）、翻訳、`list FACT.PAS` で編集した行を含む正しい内容（外部動作ヨシ）。
-- 残り: CP/M ツールのイメージ（`build/os92hd00_cpm_v0.2.img`）は、旧 cpm のまま。テキストの扱いが変わったので、asm・ed・pip を新 cpm で試し直す。
+- 新 cpm での再試験（2026-12-12、エミュレータ。`build/os92hd00_cpm_v0.3.img`）: `pip`（t.asm → t2.asm）、`asm`（t.asm → t.hex）、`load`（t.com、BYTES READ 0015）、`cpm t.com`（`Hello ASM`）、`dump0`（t.com の 16 進が正しい）、`stat`、`ed`（`#a`、`i`、`^Z`、`e` で保存。`T2.ASM` に追加行、`T2.BAK` に元の内容）が OK。実機（SRAM、`build/os92hd00_cpm_v0.3.img`）でも、pip・asm・load・cpm t.com・dump0・ed（T2.BAK と T2.ASM）・ddt（d コマンド）が同じ結果（外部動作ヨシ）。
 
 ## 6. 版
 
