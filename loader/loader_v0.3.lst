@@ -1,0 +1,1043 @@
+F000  10CE0FFF       RESET   LDS #$0FFF
+F004  4F                     CLRA
+F005  1F8B                   TFR A,DP
+F007  8E2000                 LDX #SCREEN
+F00A  CC2020                 LDD #$2020
+F00D  ED81           CLS1    STD ,X++
+F00F  8C27D0                 CMPX #SCREEN+SCRSIZE
+F012  26F9                   BNE CLS1
+F014  8E2000                 LDX #SCREEN
+F017  9F2E                   STX <V_CURSOR
+F019  0F30                   CLR <V_COL
+F01B  8601                   LDA #$01
+F01D  B7E080                 STA STATUS
+F020  8EF974                 LDX #MSG_BANNER
+F023  BDF835                 JSR PRINT
+F026  BDF81D                 JSR NEWLN
+F029  BDF1C5                 JSR SD_INIT
+F02C  1025013C               LBCS E_SD
+F030  8EF986                 LDX #MSG_SDOK
+F033  BDF835                 JSR PRINT
+F036  BDF81D                 JSR NEWLN
+F039  BDF2F0                 JSR MOUNT
+F03C  10250133               LBCS E_FAT
+F040  8EF991                 LDX #MSG_FATOK
+F043  BDF835                 JSR PRINT
+F046  BDF81D                 JSR NEWLN
+F049  CEF888                 LDU #FILES
+F04C  6DC4           MA1     TST ,U
+F04E  1027008C               LBEQ MA9
+F052  30C4                   LEAX ,U
+F054  BDF83F                 JSR PRNAME
+F057  30C4                   LEAX ,U
+F059  BDF4B7                 JSR FIND
+F05C  2419                   BCC MA2
+F05E  A64C                   LDA 12,U              ; フラグ bit0 = 任意
+F060  8401                   ANDA #$01
+F062  2608                   BNE MA_OPT
+F064  8EF9BC                 LDX #MSG_NOFILE
+F067  8604                   LDA #$04
+F069  7EF178                 JMP FAIL
+F06C  8EF9CB         MA_OPT  LDX #MSG_NONE
+F06F  BDF835                 JSR PRINT
+F072  BDF81D                 JSR NEWLN
+F075  2061                   BRA MA8
+F077  DC19                   LDD <V_FSIZE
+F079  10A34D                 CMPD 13,U
+F07C  2607                   BNE MA_SZ
+F07E  DC1B                   LDD <V_FSIZE+2
+F080  10A34F                 CMPD 15,U
+F083  2708                   BEQ MA3
+F085  8EF9D2         MA_SZ   LDX #MSG_SIZE
+F088  8605                   LDA #$05
+F08A  7EF178                 JMP FAIL
+F08D  A64B           MA3     LDA 11,U
+F08F  9731                   STA <V_DST
+F091  BDF546                 JSR LOAD_FILE
+F094  2408                   BCC MA4
+F096  8EF9DD                 LDX #MSG_SDERR
+F099  8602                   LDA #$02
+F09B  7EF178                 JMP FAIL
+F09E  8EF9EB         MA4     LDX #MSG_CRC
+F0A1  BDF835                 JSR PRINT
+F0A4  BDF5C3                 JSR GETCRC
+F0A7  8E0021                 LDX #V_TMP
+F0AA  BDF87D                 JSR PHEX32
+F0AD  ECC811                 LDD 17,U
+F0B0  2605                   BNE MA5
+F0B2  ECC813                 LDD 19,U
+F0B5  271E                   BEQ MA7
+F0B7  DC21           MA5     LDD <V_TMP
+F0B9  10A3C811               CMPD 17,U
+F0BD  2610                   BNE MA6
+F0BF  DC23                   LDD <V_TMP+2
+F0C1  10A3C813               CMPD 19,U
+F0C5  2608                   BNE MA6
+F0C7  8EF9F0                 LDX #MSG_OK
+F0CA  BDF835                 JSR PRINT
+F0CD  2006                   BRA MA7
+F0CF  8EF9F4         MA6     LDX #MSG_DIFF
+F0D2  BDF835                 JSR PRINT
+F0D5  BDF81D         MA7     JSR NEWLN
+F0D8  33C815         MA8     LEAU 21,U
+F0DB  16FF6E                 LBRA MA1
+F0DE  CEF8F2                 LDU #DRIVES
+F0E1  6DC4           DR1     TST ,U
+F0E3  274B                   BEQ DR9
+F0E5  30C4                   LEAX ,U
+F0E7  BDF83F                 JSR PRNAME
+F0EA  A64B                   LDA 11,U
+F0EC  9739                   STA <V_FILE
+F0EE  30C4                   LEAX ,U
+F0F0  BDF4B7                 JSR FIND
+F0F3  240B                   BCC DR2
+F0F5  8EFA01                 LDX #MSG_NOTREADY
+F0F8  BDF835                 JSR PRINT
+F0FB  BDF81D                 JSR NEWLN
+F0FE  202C                   BRA DR8
+F100  BDF5D8         DR2     JSR BUILD_EXTENTS
+F103  2408                   BCC DR3
+F105  8EFA0B                 LDX #MSG_FRAG
+F108  8606                   LDA #$06
+F10A  7EF178                 JMP FAIL
+F10D  BDF677         DR3     JSR SETTYPE
+F110  8EFA16                 LDX #MSG_EXT
+F113  BDF835                 JSR PRINT
+F116  9632                   LDA <V_EXN
+F118  BDF865                 JSR PHEX8
+F11B  8EFA1F                 LDX #MSG_TYPE
+F11E  BDF835                 JSR PRINT
+F121  9639                   LDA <V_FILE
+F123  BDF6B6                 JSR GETTYPE
+F126  BDF865                 JSR PHEX8
+F129  BDF81D                 JSR NEWLN
+F12C  334C           DR8     LEAU 12,U
+F12E  20B1                   BRA DR1
+F130  8EF917                 LDX #N_CFG
+F133  BDF83F                 JSR PRNAME
+F136  8EF917                 LDX #N_CFG
+F139  BDF4B7                 JSR FIND
+F13C  240B                   BCC CF1
+F13E  8EFA26                 LDX #MSG_DEFAULT
+F141  BDF835                 JSR PRINT
+F144  BDF81D                 JSR NEWLN
+F147  2011                   BRA FIN
+F149  BDF6CA         CF1     JSR READ_CFG
+F14C  250C                   BCS FIN
+F14E  BDF6FB                 JSR PARSE_CFG
+F151  8EF9F0                 LDX #MSG_OK
+F154  BDF835                 JSR PRINT
+F157  BDF81D                 JSR NEWLN
+F15A  8610           FIN     LDA #$10
+F15C  B7E080                 STA STATUS
+F15F  8EFA2F                 LDX #MSG_BOOT
+F162  BDF835                 JSR PRINT
+F165  8601                   LDA #$01
+F167  B7E081                 STA DONE
+F16A  20FE           HALT    BRA HALT
+F16C  8EF99A         E_SD    LDX #MSG_SDFAIL
+F16F  8602                   LDA #$02
+F171  2005                   BRA FAIL
+F173  8EF9AC         E_FAT   LDX #MSG_FATFAIL
+F176  8603                   LDA #$03
+F178  B7E080         FAIL    STA STATUS
+F17B  BDF835                 JSR PRINT
+F17E  BDF81D                 JSR NEWLN
+F181  20FE           FL1     BRA FL1
+F183  B7E000         SPI     STA SPI_DATA
+F186  B6E001         SP1     LDA SPI_STAT
+F189  8401                   ANDA #$01
+F18B  26F9                   BNE SP1
+F18D  B6E000                 LDA SPI_DATA
+F190  39                     RTS
+F191  0F29           ARG_ZERO CLR <V_ARG
+F193  0F2A                   CLR <V_ARG+1
+F195  0F2B                   CLR <V_ARG+2
+F197  0F2C                   CLR <V_ARG+3
+F199  39                     RTS
+F19A  8A40           SD_CMD  ORA #$40
+F19C  BDF183                 JSR SPI
+F19F  9629                   LDA <V_ARG
+F1A1  BDF183                 JSR SPI
+F1A4  962A                   LDA <V_ARG+1
+F1A6  BDF183                 JSR SPI
+F1A9  962B                   LDA <V_ARG+2
+F1AB  BDF183                 JSR SPI
+F1AE  962C                   LDA <V_ARG+3
+F1B0  BDF183                 JSR SPI
+F1B3  1F98                   TFR B,A
+F1B5  BDF183                 JSR SPI
+F1B8  C610                   LDB #16
+F1BA  86FF           SC1     LDA #$FF
+F1BC  BDF183                 JSR SPI
+F1BF  2A03                   BPL SC2
+F1C1  5A                     DECB
+F1C2  26F6                   BNE SC1
+F1C4  39             SC2     RTS
+F1C5  7FE002         SD_INIT CLR SPI_CTRL
+F1C8  C60A                   LDB #10
+F1CA  86FF           SI1     LDA #$FF
+F1CC  BDF183                 JSR SPI
+F1CF  5A                     DECB
+F1D0  26F8                   BNE SI1
+F1D2  8601                   LDA #$01
+F1D4  B7E002                 STA SPI_CTRL
+F1D7  108E0010               LDY #16
+F1DB  BDF191         SI2     JSR ARG_ZERO
+F1DE  8600                   LDA #0
+F1E0  C695                   LDB #$95
+F1E2  BDF19A                 JSR SD_CMD
+F1E5  8101                   CMPA #$01
+F1E7  2706                   BEQ SI3
+F1E9  313F                   LEAY -1,Y
+F1EB  26EE                   BNE SI2
+F1ED  2071                   BRA SI_ERR
+F1EF  BDF191         SI3     JSR ARG_ZERO
+F1F2  8601                   LDA #$01
+F1F4  972B                   STA <V_ARG+2
+F1F6  86AA                   LDA #$AA
+F1F8  972C                   STA <V_ARG+3
+F1FA  8608                   LDA #8
+F1FC  C687                   LDB #$87
+F1FE  BDF19A                 JSR SD_CMD
+F201  8101                   CMPA #$01
+F203  265B                   BNE SI_ERR
+F205  C604                   LDB #4
+F207  86FF           SI4     LDA #$FF
+F209  BDF183                 JSR SPI
+F20C  5A                     DECB
+F20D  26F8                   BNE SI4
+F20F  108E07D0               LDY #2000
+F213  BDF191         SI5     JSR ARG_ZERO
+F216  8637                   LDA #55
+F218  C6FF                   LDB #$FF
+F21A  BDF19A                 JSR SD_CMD
+F21D  BDF191                 JSR ARG_ZERO
+F220  8640                   LDA #$40
+F222  9729                   STA <V_ARG
+F224  8629                   LDA #41
+F226  C6FF                   LDB #$FF
+F228  BDF19A                 JSR SD_CMD
+F22B  4D                     TSTA
+F22C  2706                   BEQ SI6
+F22E  313F                   LEAY -1,Y
+F230  26E1                   BNE SI5
+F232  202C                   BRA SI_ERR
+F234  BDF191         SI6     JSR ARG_ZERO
+F237  863A                   LDA #58
+F239  C6FF                   LDB #$FF
+F23B  BDF19A                 JSR SD_CMD
+F23E  4D                     TSTA
+F23F  261F                   BNE SI_ERR
+F241  86FF                   LDA #$FF
+F243  BDF183                 JSR SPI
+F246  3402                   PSHS A
+F248  C603                   LDB #3
+F24A  86FF           SI7     LDA #$FF
+F24C  BDF183                 JSR SPI
+F24F  5A                     DECB
+F250  26F8                   BNE SI7
+F252  3502                   PULS A
+F254  8540                   BITA #$40
+F256  2708                   BEQ SI_ERR
+F258  8603                   LDA #$03
+F25A  B7E002                 STA SPI_CTRL
+F25D  1CFE                   ANDCC #$FE
+F25F  39                     RTS
+F260  1A01           SI_ERR  ORCC #$01
+F262  39                     RTS
+F263  8606           SEL6    LDA #6
+F265  B7E021                 STA ST_DST
+F268  8602                   LDA #2
+F26A  B7E024                 STA ST_CH
+F26D  7FE025                 CLR ST_CL
+F270  39                     RTS
+F271  0F64           RD_SEC  CLR <V_CVAL        ; SECBUF を上書きするので FAT キャッシュは無効にする
+F273  DC00                   LDD <V_LBA
+F275  DD29                   STD <V_ARG
+F277  DC02                   LDD <V_LBA+2
+F279  DD2B                   STD <V_ARG+2
+F27B  8611                   LDA #17
+F27D  C6FF                   LDB #$FF
+F27F  BDF19A                 JSR SD_CMD
+F282  4D                     TSTA
+F283  2626                   BNE RS_ERR
+F285  8E0000                 LDX #0
+F288  86FF           RS1     LDA #$FF
+F28A  BDF183                 JSR SPI
+F28D  81FE                   CMPA #$FE
+F28F  2706                   BEQ RS2
+F291  301F                   LEAX -1,X
+F293  26F3                   BNE RS1
+F295  2014                   BRA RS_ERR
+F297  8601           RS2     LDA #$01
+F299  B7E020                 STA ST_CTRL
+F29C  B6E020         RS3     LDA ST_CTRL
+F29F  8401                   ANDA #$01
+F2A1  26F9                   BNE RS3
+F2A3  86FF                   LDA #$FF
+F2A5  BDF183                 JSR SPI
+F2A8  1CFE                   ANDCC #$FE
+F2AA  39                     RTS
+F2AB  1A01           RS_ERR  ORCC #$01
+F2AD  39                     RTS
+F2AE  A603           ADD32   LDA 3,X
+F2B0  AB23                   ADDA 3,Y
+F2B2  A703                   STA 3,X
+F2B4  A602                   LDA 2,X
+F2B6  A922                   ADCA 2,Y
+F2B8  A702                   STA 2,X
+F2BA  A601                   LDA 1,X
+F2BC  A921                   ADCA 1,Y
+F2BE  A701                   STA 1,X
+F2C0  A684                   LDA ,X
+F2C2  A9A4                   ADCA ,Y
+F2C4  A784                   STA ,X
+F2C6  39                     RTS
+F2C7  6C03           INC32   INC 3,X
+F2C9  260A                   BNE I32E
+F2CB  6C02                   INC 2,X
+F2CD  2606                   BNE I32E
+F2CF  6C01                   INC 1,X
+F2D1  2602                   BNE I32E
+F2D3  6C84                   INC ,X
+F2D5  39             I32E    RTS
+F2D6  6D03           DEC32   TST 3,X
+F2D8  260E                   BNE D3
+F2DA  6D02                   TST 2,X
+F2DC  2608                   BNE D2
+F2DE  6D01                   TST 1,X
+F2E0  2602                   BNE D1
+F2E2  6A84                   DEC ,X
+F2E4  6A01           D1      DEC 1,X
+F2E6  6A02           D2      DEC 2,X
+F2E8  6A03           D3      DEC 3,X
+F2EA  39                     RTS
+F2EB  8E0000         INC_LBA LDX #V_LBA
+F2EE  20D7                   BRA INC32
+F2F0  CC0000         MOUNT   LDD #0
+F2F3  DD00                   STD <V_LBA
+F2F5  DD02                   STD <V_LBA+2
+F2F7  BDF263                 JSR SEL6
+F2FA  BDF271                 JSR RD_SEC
+F2FD  102500D5               LBCS MT_ERR
+F301  FC11FE                 LDD SECBUF+510
+F304  108355AA               CMPD #$55AA
+F308  102600CA               LBNE MT_ERR
+F30C  B61000                 LDA SECBUF
+F30F  81EB                   CMPA #$EB
+F311  2739                   BEQ MT_BPB
+F313  81E9                   CMPA #$E9
+F315  2735                   BEQ MT_BPB
+F317  B611C2                 LDA SECBUF+450
+F31A  810B                   CMPA #$0B
+F31C  2706                   BEQ MT_P
+F31E  810C                   CMPA #$0C
+F320  102600B2               LBNE MT_ERR
+F324  B611C9         MT_P    LDA SECBUF+457
+F327  9743                   STA <V_PART
+F329  B611C8                 LDA SECBUF+456
+F32C  9744                   STA <V_PART+1
+F32E  B611C7                 LDA SECBUF+455
+F331  9745                   STA <V_PART+2
+F333  B611C6                 LDA SECBUF+454
+F336  9746                   STA <V_PART+3
+F338  DC43                   LDD <V_PART
+F33A  DD00                   STD <V_LBA
+F33C  DC45                   LDD <V_PART+2
+F33E  DD02                   STD <V_LBA+2
+F340  BDF263                 JSR SEL6
+F343  BDF271                 JSR RD_SEC
+F346  1025008C               LBCS MT_ERR
+F34A  2007                   BRA MT_B2
+F34C  CC0000         MT_BPB  LDD #0
+F34F  DD43                   STD <V_PART
+F351  DD45                   STD <V_PART+2
+F353  B6100B         MT_B2   LDA SECBUF+11
+F356  267E                   BNE MT_ERR
+F358  B6100C                 LDA SECBUF+12
+F35B  8102                   CMPA #$02
+F35D  2677                   BNE MT_ERR
+F35F  B61052                 LDA SECBUF+82
+F362  8146                   CMPA #'F'
+F364  2670                   BNE MT_ERR
+F366  B6100D                 LDA SECBUF+13
+F369  276B                   BEQ MT_ERR
+F36B  9710                   STA <V_SPC
+F36D  DC43                   LDD <V_PART
+F36F  DD04                   STD <V_FAT
+F371  DC45                   LDD <V_PART+2
+F373  DD06                   STD <V_FAT+2
+F375  0F21                   CLR <V_TMP
+F377  0F22                   CLR <V_TMP+1
+F379  B6100F                 LDA SECBUF+15
+F37C  9723                   STA <V_TMP+2
+F37E  B6100E                 LDA SECBUF+14
+F381  9724                   STA <V_TMP+3
+F383  8E0004                 LDX #V_FAT
+F386  108E0021               LDY #V_TMP
+F38A  BDF2AE                 JSR ADD32
+F38D  DC04                   LDD <V_FAT
+F38F  DD08                   STD <V_DATA
+F391  DC06                   LDD <V_FAT+2
+F393  DD0A                   STD <V_DATA+2
+F395  B61027                 LDA SECBUF+39
+F398  9721                   STA <V_TMP
+F39A  B61026                 LDA SECBUF+38
+F39D  9722                   STA <V_TMP+1
+F39F  B61025                 LDA SECBUF+37
+F3A2  9723                   STA <V_TMP+2
+F3A4  B61024                 LDA SECBUF+36
+F3A7  9724                   STA <V_TMP+3
+F3A9  F61010                 LDB SECBUF+16
+F3AC  2728                   BEQ MT_ERR
+F3AE  3404           MT1     PSHS B
+F3B0  8E0008                 LDX #V_DATA
+F3B3  108E0021               LDY #V_TMP
+F3B7  BDF2AE                 JSR ADD32
+F3BA  3504                   PULS B
+F3BC  5A                     DECB
+F3BD  26EF                   BNE MT1
+F3BF  B6102F                 LDA SECBUF+47
+F3C2  970C                   STA <V_ROOT
+F3C4  B6102E                 LDA SECBUF+46
+F3C7  970D                   STA <V_ROOT+1
+F3C9  B6102D                 LDA SECBUF+45
+F3CC  970E                   STA <V_ROOT+2
+F3CE  B6102C                 LDA SECBUF+44
+F3D1  970F                   STA <V_ROOT+3
+F3D3  1CFE                   ANDCC #$FE
+F3D5  39                     RTS
+F3D6  1A01           MT_ERR  ORCC #$01
+F3D8  39                     RTS
+F3D9  DC11           CL2LBA  LDD <V_CL
+F3DB  DD21                   STD <V_TMP
+F3DD  DC13                   LDD <V_CL+2
+F3DF  DD23                   STD <V_TMP+2
+F3E1  8E0021                 LDX #V_TMP
+F3E4  BDF2D6                 JSR DEC32
+F3E7  8E0021                 LDX #V_TMP
+F3EA  BDF2D6                 JSR DEC32
+F3ED  9610                   LDA <V_SPC
+F3EF  44             CL1     LSRA
+F3F0  270A                   BEQ CL2
+F3F2  0824                   ASL <V_TMP+3
+F3F4  0923                   ROL <V_TMP+2
+F3F6  0922                   ROL <V_TMP+1
+F3F8  0921                   ROL <V_TMP
+F3FA  20F3                   BRA CL1
+F3FC  DC08           CL2     LDD <V_DATA
+F3FE  DD00                   STD <V_LBA
+F400  DC0A                   LDD <V_DATA+2
+F402  DD02                   STD <V_LBA+2
+F404  8E0000                 LDX #V_LBA
+F407  108E0021               LDY #V_TMP
+F40B  7EF2AE                 JMP ADD32
+F40E  0F3A           NEXT_CL CLR <V_ERR
+F410  DC11                   LDD <V_CL
+F412  DD21                   STD <V_TMP
+F414  DC13                   LDD <V_CL+2
+F416  DD23                   STD <V_TMP+2
+F418  0824                   ASL <V_TMP+3
+F41A  0923                   ROL <V_TMP+2
+F41C  0922                   ROL <V_TMP+1
+F41E  0921                   ROL <V_TMP
+F420  0F25                   CLR <V_TMP2
+F422  9621                   LDA <V_TMP
+F424  9726                   STA <V_TMP2+1
+F426  9622                   LDA <V_TMP+1
+F428  9727                   STA <V_TMP2+2
+F42A  9623                   LDA <V_TMP+2
+F42C  9728                   STA <V_TMP2+3
+F42E  DC04                   LDD <V_FAT
+F430  DD00                   STD <V_LBA
+F432  DC06                   LDD <V_FAT+2
+F434  DD02                   STD <V_LBA+2
+F436  8E0000                 LDX #V_LBA
+F439  108E0025               LDY #V_TMP2
+F43D  BDF2AE                 JSR ADD32
+F440  0D64                   TST <V_CVAL            ; FAT キャッシュ: 同じセクタなら読み直さない
+F442  270E                   BEQ NC0
+F444  DC00                   LDD <V_LBA
+F446  109360                 CMPD <V_CSEC
+F449  2607                   BNE NC0
+F44B  DC02                   LDD <V_LBA+2
+F44D  109362                 CMPD <V_CSEC+2
+F450  271B                   BEQ NC1
+F452  BDF263         NC0     JSR SEL6
+F455  BDF271                 JSR RD_SEC
+F458  2407                   BCC NC0A
+F45A  8601                   LDA #$01
+F45C  973A                   STA <V_ERR
+F45E  1A01                   ORCC #$01
+F460  39                     RTS
+F461  DC00           NC0A    LDD <V_LBA
+F463  DD60                   STD <V_CSEC
+F465  DC02                   LDD <V_LBA+2
+F467  DD62                   STD <V_CSEC+2
+F469  8601                   LDA #$01
+F46B  9764                   STA <V_CVAL
+F46D  D614           NC1     LDB <V_CL+3
+F46F  C47F                   ANDB #$7F
+F471  4F                     CLRA
+F472  58                     ASLB
+F473  49                     ROLA
+F474  58                     ASLB
+F475  49                     ROLA
+F476  C31000                 ADDD #SECBUF
+F479  1F01                   TFR D,X
+F47B  A603                   LDA 3,X
+F47D  840F                   ANDA #$0F
+F47F  9711                   STA <V_CL
+F481  A602                   LDA 2,X
+F483  9712                   STA <V_CL+1
+F485  A601                   LDA 1,X
+F487  9713                   STA <V_CL+2
+F489  A684                   LDA ,X
+F48B  9714                   STA <V_CL+3
+F48D  9611                   LDA <V_CL
+F48F  810F                   CMPA #$0F
+F491  2612                   BNE NC2
+F493  9612                   LDA <V_CL+1
+F495  81FF                   CMPA #$FF
+F497  260C                   BNE NC2
+F499  9613                   LDA <V_CL+2
+F49B  81FF                   CMPA #$FF
+F49D  2606                   BNE NC2
+F49F  9614                   LDA <V_CL+3
+F4A1  81F8                   CMPA #$F8
+F4A3  240F                   BHS NC_END
+F4A5  DC11                   LDD <V_CL
+F4A7  2608                   BNE NC3
+F4A9  DC13                   LDD <V_CL+2
+F4AB  10830002               CMPD #2
+F4AF  2503                   BLO NC_END
+F4B1  1CFE           NC3     ANDCC #$FE
+F4B3  39                     RTS
+F4B4  1A01           NC_END  ORCC #$01
+F4B6  39                     RTS
+F4B7  9F3B           FIND    STX <V_NAME
+F4B9  DC0C                   LDD <V_ROOT
+F4BB  DD11                   STD <V_CL
+F4BD  DC0E                   LDD <V_ROOT+2
+F4BF  DD13                   STD <V_CL+2
+F4C1  BDF3D9         FD1     JSR CL2LBA
+F4C4  9610                   LDA <V_SPC
+F4C6  972D                   STA <V_SCNT
+F4C8  BDF263         FD2     JSR SEL6
+F4CB  BDF271                 JSR RD_SEC
+F4CE  2407                   BCC FD2A
+F4D0  8601                   LDA #$01
+F4D2  973A                   STA <V_ERR
+F4D4  1A01                   ORCC #$01
+F4D6  39                     RTS
+F4D7  8E1000         FD2A    LDX #SECBUF
+F4DA  A684           FD3     LDA ,X
+F4DC  2738                   BEQ FD_NF
+F4DE  81E5                   CMPA #$E5
+F4E0  271E                   BEQ FD5
+F4E2  A60B                   LDA 11,X
+F4E4  840F                   ANDA #$0F
+F4E6  810F                   CMPA #$0F
+F4E8  2716                   BEQ FD5
+F4EA  109E3B                 LDY <V_NAME
+F4ED  C60B                   LDB #11
+F4EF  3410                   PSHS X
+F4F1  A680           FD4     LDA ,X+
+F4F3  A1A0                   CMPA ,Y+
+F4F5  2607                   BNE FD4N
+F4F7  5A                     DECB
+F4F8  26F7                   BNE FD4
+F4FA  3510                   PULS X
+F4FC  201D                   BRA FD_FOUND
+F4FE  3510           FD4N    PULS X
+F500  308820         FD5     LEAX 32,X
+F503  8C1200                 CMPX #SECBUF+512
+F506  26D2                   BNE FD3
+F508  BDF2EB                 JSR INC_LBA
+F50B  0A2D                   DEC <V_SCNT
+F50D  26B9                   BNE FD2
+F50F  BDF40E                 JSR NEXT_CL
+F512  2504                   BCS FD_NF2
+F514  20AB                   BRA FD1
+F516  0F3A           FD_NF   CLR <V_ERR
+F518  1A01           FD_NF2  ORCC #$01
+F51A  39                     RTS
+F51B  A68815         FD_FOUND LDA 21,X
+F51E  9715                   STA <V_FCL
+F520  A68814                 LDA 20,X
+F523  9716                   STA <V_FCL+1
+F525  A6881B                 LDA 27,X
+F528  9717                   STA <V_FCL+2
+F52A  A6881A                 LDA 26,X
+F52D  9718                   STA <V_FCL+3
+F52F  A6881F                 LDA 31,X
+F532  9719                   STA <V_FSIZE
+F534  A6881E                 LDA 30,X
+F537  971A                   STA <V_FSIZE+1
+F539  A6881D                 LDA 29,X
+F53C  971B                   STA <V_FSIZE+2
+F53E  A6881C                 LDA 28,X
+F541  971C                   STA <V_FSIZE+3
+F543  1CFE                   ANDCC #$FE
+F545  39                     RTS
+F546  DC19           LOAD_FILE LDD <V_FSIZE
+F548  DD1D                   STD <V_REM
+F54A  DC1B                   LDD <V_FSIZE+2
+F54C  DD1F                   STD <V_REM+2
+F54E  DC15                   LDD <V_FCL
+F550  DD11                   STD <V_CL
+F552  DC17                   LDD <V_FCL+2
+F554  DD13                   STD <V_CL+2
+F556  9631                   LDA <V_DST
+F558  B7E021                 STA ST_DST
+F55B  7FE022                 CLR ST_AH
+F55E  7FE023                 CLR ST_AL
+F561  8606                   LDA #$06                ; LOADPTR | CLRCRC
+F563  B7E020                 STA ST_CTRL
+F566  BDF3D9         LF1     JSR CL2LBA
+F569  9610                   LDA <V_SPC
+F56B  972D                   STA <V_SCNT
+F56D  DC1D           LF2     LDD <V_REM
+F56F  2604                   BNE LF3
+F571  DC1F                   LDD <V_REM+2
+F573  2748                   BEQ LF_DONE
+F575  DC1D           LF3     LDD <V_REM
+F577  260A                   BNE LF4
+F579  961F                   LDA <V_REM+2
+F57B  8102                   CMPA #2
+F57D  2404                   BHS LF4
+F57F  DC1F                   LDD <V_REM+2
+F581  2003                   BRA LF5
+F583  CC0200         LF4     LDD #512
+F586  B7E024         LF5     STA ST_CH
+F589  F7E025                 STB ST_CL
+F58C  DD41                   STD <V_CNT
+F58E  9631                   LDA <V_DST
+F590  B7E021                 STA ST_DST
+F593  BDF271                 JSR RD_SEC
+F596  2528                   BCS LF_ERR
+F598  DC1F                   LDD <V_REM+2
+F59A  9341                   SUBD <V_CNT
+F59C  DD1F                   STD <V_REM+2
+F59E  2407                   BCC LF6
+F5A0  DC1D                   LDD <V_REM
+F5A2  830001                 SUBD #1
+F5A5  DD1D                   STD <V_REM
+F5A7  BDF2EB         LF6     JSR INC_LBA
+F5AA  0A2D                   DEC <V_SCNT
+F5AC  26BF                   BNE LF2
+F5AE  DC1D                   LDD <V_REM
+F5B0  2604                   BNE LF7
+F5B2  DC1F                   LDD <V_REM+2
+F5B4  2707                   BEQ LF_DONE
+F5B6  BDF40E         LF7     JSR NEXT_CL
+F5B9  2505                   BCS LF_ERR
+F5BB  20A9                   BRA LF1
+F5BD  1CFE           LF_DONE ANDCC #$FE
+F5BF  39                     RTS
+F5C0  1A01           LF_ERR  ORCC #$01
+F5C2  39                     RTS
+F5C3  B6E026         GETCRC  LDA ST_CRC
+F5C6  9721                   STA <V_TMP
+F5C8  B6E027                 LDA ST_CRC+1
+F5CB  9722                   STA <V_TMP+1
+F5CD  B6E028                 LDA ST_CRC+2
+F5D0  9723                   STA <V_TMP+2
+F5D2  B6E029                 LDA ST_CRC+3
+F5D5  9724                   STA <V_TMP+3
+F5D7  39                     RTS
+F5D8  9639                   LDA <V_FILE
+F5DA  B7E040                 STA EX_FILE
+F5DD  B7E049                 STA EX_CLEAR
+F5E0  0F32                   CLR <V_EXN
+F5E2  DC15                   LDD <V_FCL
+F5E4  DD11                   STD <V_CL
+F5E6  DC17                   LDD <V_FCL+2
+F5E8  DD13                   STD <V_CL+2
+F5EA  BDF3D9                 JSR CL2LBA
+F5ED  DC00                   LDD <V_LBA
+F5EF  DD33                   STD <V_EXLBA
+F5F1  DC02                   LDD <V_LBA+2
+F5F3  DD35                   STD <V_EXLBA+2
+F5F5  4F                     CLRA
+F5F6  D610                   LDB <V_SPC
+F5F8  DD37                   STD <V_EXNS
+F5FA  DC11           BL1     LDD <V_CL
+F5FC  DD3D                   STD <V_PREV
+F5FE  DC13                   LDD <V_CL+2
+F600  DD3F                   STD <V_PREV+2
+F602  BDF40E                 JSR NEXT_CL
+F605  2534                   BCS BL_END
+F607  8E003D                 LDX #V_PREV
+F60A  BDF2C7                 JSR INC32
+F60D  DC11                   LDD <V_CL
+F60F  10933D                 CMPD <V_PREV
+F612  2610                   BNE BL_BRK
+F614  DC13                   LDD <V_CL+2
+F616  10933F                 CMPD <V_PREV+2
+F619  2609                   BNE BL_BRK
+F61B  4F                     CLRA
+F61C  D610                   LDB <V_SPC
+F61E  D337                   ADDD <V_EXNS
+F620  DD37                   STD <V_EXNS
+F622  20D6                   BRA BL1
+F624  BDF645         BL_BRK  JSR EXT_COMMIT
+F627  2519                   BCS BL_ERR
+F629  BDF3D9                 JSR CL2LBA
+F62C  DC00                   LDD <V_LBA
+F62E  DD33                   STD <V_EXLBA
+F630  DC02                   LDD <V_LBA+2
+F632  DD35                   STD <V_EXLBA+2
+F634  4F                     CLRA
+F635  D610                   LDB <V_SPC
+F637  DD37                   STD <V_EXNS
+F639  20BF                   BRA BL1
+F63B  963A           BL_END  LDA <V_ERR
+F63D  2603                   BNE BL_ERR
+F63F  7EF645                 JMP EXT_COMMIT
+F642  1A01           BL_ERR  ORCC #$01
+F644  39                     RTS
+F645  9632           EXT_COMMIT LDA <V_EXN
+F647  8108                   CMPA #8
+F649  2429                   BHS EC_ERR
+F64B  B7E041                 STA EX_IDX
+F64E  9633                   LDA <V_EXLBA
+F650  B7E042                 STA EX_LBA
+F653  9634                   LDA <V_EXLBA+1
+F655  B7E043                 STA EX_LBA+1
+F658  9635                   LDA <V_EXLBA+2
+F65A  B7E044                 STA EX_LBA+2
+F65D  9636                   LDA <V_EXLBA+3
+F65F  B7E045                 STA EX_LBA+3
+F662  9637                   LDA <V_EXNS
+F664  B7E046                 STA EX_NS
+F667  9638                   LDA <V_EXNS+1
+F669  B7E047                 STA EX_NS+1
+F66C  B7E048                 STA EX_COMMIT
+F66F  0C32                   INC <V_EXN
+F671  1CFE                   ANDCC #$FE
+F673  39                     RTS
+F674  1A01           EC_ERR  ORCC #$01
+F676  39                     RTS
+F677  9639           SETTYPE LDA <V_FILE
+F679  8102                   CMPA #2
+F67B  2714                   BEQ ST_HD
+F67D  DC19                   LDD <V_FSIZE
+F67F  1083000F               CMPD #$000F
+F683  261C                   BNE ST_UNK
+F685  DC1B                   LDD <V_FSIZE+2
+F687  10839700               CMPD #$9700
+F68B  2614                   BNE ST_UNK
+F68D  C601                   LDB #1
+F68F  2011                   BRA ST_SET
+F691  DC19           ST_HD   LDD <V_FSIZE
+F693  1083013B               CMPD #$013B
+F697  2608                   BNE ST_UNK
+F699  DC1B                   LDD <V_FSIZE+2
+F69B  2604                   BNE ST_UNK
+F69D  C60C                   LDB #$0C
+F69F  2001                   BRA ST_SET
+F6A1  5F             ST_UNK  CLRB
+F6A2  9639           ST_SET  LDA <V_FILE
+F6A4  2708                   BEQ ST0
+F6A6  8101                   CMPA #1
+F6A8  2708                   BEQ ST1
+F6AA  F7E072                 STB HD_TYPE
+F6AD  39                     RTS
+F6AE  F7E070         ST0     STB FD0_TYPE
+F6B1  39                     RTS
+F6B2  F7E071         ST1     STB FD1_TYPE
+F6B5  39                     RTS
+F6B6  8100           GETTYPE CMPA #0
+F6B8  2708                   BEQ GT0
+F6BA  8101                   CMPA #1
+F6BC  2708                   BEQ GT1
+F6BE  B6E072                 LDA HD_TYPE
+F6C1  39                     RTS
+F6C2  B6E070         GT0     LDA FD0_TYPE
+F6C5  39                     RTS
+F6C6  B6E071         GT1     LDA FD1_TYPE
+F6C9  39                     RTS
+F6CA  DC15           READ_CFG LDD <V_FCL
+F6CC  DD11                   STD <V_CL
+F6CE  DC17                   LDD <V_FCL+2
+F6D0  DD13                   STD <V_CL+2
+F6D2  BDF3D9                 JSR CL2LBA
+F6D5  BDF263                 JSR SEL6
+F6D8  BDF271                 JSR RD_SEC
+F6DB  251B                   BCS RC_ERR
+F6DD  DC19                   LDD <V_FSIZE
+F6DF  2608                   BNE RC1
+F6E1  DC1B                   LDD <V_FSIZE+2
+F6E3  10830200               CMPD #512
+F6E7  2305                   BLS RC2
+F6E9  CC0200         RC1     LDD #512
+F6EC  2002                   BRA RC3
+F6EE  DC1B           RC2     LDD <V_FSIZE+2
+F6F0  C31000         RC3     ADDD #SECBUF
+F6F3  DD47                   STD <V_END
+F6F5  1CFE                   ANDCC #$FE
+F6F7  39                     RTS
+F6F8  1A01           RC_ERR  ORCC #$01
+F6FA  39                     RTS
+F6FB  8E1000         PARSE_CFG LDX #SECBUF
+F6FE  9C47           PC0     CMPX <V_END
+F700  102400D4               LBHS PC_DONE
+F704  A684                   LDA ,X
+F706  8120                   CMPA #' '
+F708  102300C7               LBLS PC_NEXT
+F70C  8123                   CMPA #'#'
+F70E  102700B4               LBEQ PC_EOL
+F712  108E0049               LDY #V_KEY
+F716  C608                   LDB #8
+F718  8620           PCK0    LDA #' '
+F71A  A7A0                   STA ,Y+
+F71C  5A                     DECB
+F71D  26F9                   BNE PCK0
+F71F  108E0049               LDY #V_KEY
+F723  C608                   LDB #8
+F725  9C47           PCK1    CMPX <V_END
+F727  102400AD               LBHS PC_DONE
+F72B  A684                   LDA ,X
+F72D  813D                   CMPA #'='
+F72F  271A                   BEQ PCK3
+F731  8120                   CMPA #' '
+F733  1023008F               LBLS PC_EOL
+F737  8161                   CMPA #'a'
+F739  2506                   BLO PCK2
+F73B  817A                   CMPA #'z'
+F73D  2202                   BHI PCK2
+F73F  8020                   SUBA #$20
+F741  5D             PCK2    TSTB
+F742  2703                   BEQ PCK2B
+F744  A7A0                   STA ,Y+
+F746  5A                     DECB
+F747  3001           PCK2B   LEAX 1,X
+F749  20DA                   BRA PCK1
+F74B  3001           PCK3    LEAX 1,X                ; '=' の次
+F74D  CC0000                 LDD #0
+F750  DD21                   STD <V_TMP
+F752  9C47                   CMPX <V_END
+F754  10240080               LBHS PC_DONE
+F758  A684                   LDA ,X
+F75A  8124                   CMPA #'$'
+F75C  261D                   BNE PCD0
+F75E  3001                   LEAX 1,X
+F760  9C47           PCH0    CMPX <V_END
+F762  2432                   BHS PCV
+F764  A684                   LDA ,X
+F766  BDF7D9                 JSR HEXV
+F769  252B                   BCS PCV
+F76B  3402                   PSHS A
+F76D  9622                   LDA <V_TMP+1
+F76F  48                     ASLA
+F770  48                     ASLA
+F771  48                     ASLA
+F772  48                     ASLA
+F773  AAE0                   ORA ,S+
+F775  9722                   STA <V_TMP+1
+F777  3001                   LEAX 1,X
+F779  20E5                   BRA PCH0
+F77B  9C47           PCD0    CMPX <V_END
+F77D  2417                   BHS PCV
+F77F  A684                   LDA ,X
+F781  8030                   SUBA #'0'
+F783  8109                   CMPA #9
+F785  220F                   BHI PCV
+F787  3402                   PSHS A
+F789  9622                   LDA <V_TMP+1
+F78B  C60A                   LDB #10
+F78D  3D                     MUL
+F78E  EBE0                   ADDB ,S+
+F790  D722                   STB <V_TMP+1
+F792  3001                   LEAX 1,X
+F794  20E5                   BRA PCD0
+F796  3410                   PSHS X
+F798  CEF922                 LDU #KEYS
+F79B  6DC4           PCV1    TST ,U
+F79D  2725                   BEQ PCV9
+F79F  108E0049               LDY #V_KEY
+F7A3  C608                   LDB #8
+F7A5  3440                   PSHS U
+F7A7  A6C0           PCV2    LDA ,U+
+F7A9  A1A0                   CMPA ,Y+
+F7AB  2611                   BNE PCV3
+F7AD  5A                     DECB
+F7AE  26F7                   BNE PCV2
+F7B0  E6C4                   LDB ,U                  ; レジスタ番号
+F7B2  3540                   PULS U
+F7B4  8EE060                 LDX #CFG
+F7B7  3A                     ABX
+F7B8  9622                   LDA <V_TMP+1
+F7BA  A784                   STA ,X
+F7BC  2006                   BRA PCV9
+F7BE  3540           PCV3    PULS U
+F7C0  3349                   LEAU 9,U
+F7C2  20D7                   BRA PCV1
+F7C4  3510           PCV9    PULS X
+F7C6  9C47           PC_EOL  CMPX <V_END
+F7C8  240E                   BHS PC_DONE
+F7CA  A680                   LDA ,X+
+F7CC  810A                   CMPA #$0A
+F7CE  26F6                   BNE PC_EOL
+F7D0  16FF2B                 LBRA PC0
+F7D3  3001           PC_NEXT LEAX 1,X
+F7D5  16FF26                 LBRA PC0
+F7D8  39             PC_DONE RTS
+F7D9  8130           HEXV    CMPA #'0'
+F7DB  251C                   BLO HX_NO
+F7DD  8139                   CMPA #'9'
+F7DF  2313                   BLS HX_DEC
+F7E1  8161                   CMPA #'a'
+F7E3  2502                   BLO HX1
+F7E5  8020                   SUBA #$20
+F7E7  8141           HX1     CMPA #'A'
+F7E9  250E                   BLO HX_NO
+F7EB  8146                   CMPA #'F'
+F7ED  220A                   BHI HX_NO
+F7EF  8037                   SUBA #'A'-10
+F7F1  1CFE                   ANDCC #$FE
+F7F3  39                     RTS
+F7F4  8030           HX_DEC  SUBA #'0'
+F7F6  1CFE                   ANDCC #$FE
+F7F8  39                     RTS
+F7F9  1A01           HX_NO   ORCC #$01
+F7FB  39                     RTS
+F7FC  810A           PUTC    CMPA #$0A
+F7FE  271D                   BEQ NEWLN
+F800  3410                   PSHS X
+F802  9E2E                   LDX <V_CURSOR
+F804  A780                   STA ,X+
+F806  0C30                   INC <V_COL
+F808  9630                   LDA <V_COL
+F80A  8150                   CMPA #80
+F80C  2602                   BNE PT1
+F80E  0F30                   CLR <V_COL
+F810  8C27D0         PT1     CMPX #SCREEN+SCRSIZE
+F813  2503                   BLO PT2
+F815  8E2000                 LDX #SCREEN
+F818  9F2E           PT2     STX <V_CURSOR
+F81A  3510                   PULS X
+F81C  39                     RTS
+F81D  3416           NEWLN   PSHS A,B,X
+F81F  C650                   LDB #80
+F821  D030                   SUBB <V_COL
+F823  9E2E                   LDX <V_CURSOR
+F825  3A                     ABX
+F826  0F30                   CLR <V_COL
+F828  8C27D0                 CMPX #SCREEN+SCRSIZE
+F82B  2503                   BLO NL1
+F82D  8E2000                 LDX #SCREEN
+F830  9F2E           NL1     STX <V_CURSOR
+F832  3516                   PULS A,B,X
+F834  39                     RTS
+F835  A680           PRINT   LDA ,X+
+F837  2705                   BEQ PR1
+F839  BDF7FC                 JSR PUTC
+F83C  20F7                   BRA PRINT
+F83E  39             PR1     RTS
+F83F  C608           PRNAME  LDB #8
+F841  A680           PN1     LDA ,X+
+F843  8120                   CMPA #' '
+F845  2703                   BEQ PN2
+F847  BDF7FC                 JSR PUTC
+F84A  5A             PN2     DECB
+F84B  26F4                   BNE PN1
+F84D  862E                   LDA #'.'
+F84F  BDF7FC                 JSR PUTC
+F852  C603                   LDB #3
+F854  A680           PN3     LDA ,X+
+F856  8120                   CMPA #' '
+F858  2703                   BEQ PN4
+F85A  BDF7FC                 JSR PUTC
+F85D  5A             PN4     DECB
+F85E  26F4                   BNE PN3
+F860  8620                   LDA #' '
+F862  7EF7FC                 JMP PUTC
+F865  3402           PHEX8   PSHS A
+F867  44                     LSRA
+F868  44                     LSRA
+F869  44                     LSRA
+F86A  44                     LSRA
+F86B  BDF872                 JSR PH1
+F86E  3502                   PULS A
+F870  840F                   ANDA #$0F
+F872  8B30           PH1     ADDA #'0'
+F874  8139                   CMPA #'9'
+F876  2302                   BLS PH2
+F878  8B07                   ADDA #7
+F87A  7EF7FC         PH2     JMP PUTC
+F87D  C604           PHEX32  LDB #4
+F87F  A680           PX1     LDA ,X+
+F881  BDF865                 JSR PHEX8
+F884  5A                     DECB
+F885  26F8                   BNE PX1
+F887  39                     RTS
+F888  424F4F54202020 FILES   FCC "BOOT    ROM"
+F893  0000                   FCB 0,0
+F895  00001000               FDB $0000,$1000
+F899  341674C8               FDB $3416,$74C8
+F89D  53554253595345         FCC "SUBSYSE ROM"
+F8A8  0100                   FCB 1,0
+F8AA  00001000               FDB $0000,$1000
+F8AE  AC2E9EC0               FDB $AC2E,$9EC0
+F8B2  53554253595320         FCC "SUBSYS  ROM"
+F8BD  0200                   FCB 2,0
+F8BF  00004000               FDB $0000,$4000
+F8C3  FD5FAE89               FDB $FD5F,$AE89
+F8C7  4B414E4A492020         FCC "KANJI   IMG"
+F8D2  0300                   FCB 3,0
+F8D4  00040000               FDB $0004,$0000
+F8D8  00000000               FDB $0000,$0000
+F8DC  414E4B20202020         FCC "ANK     ROM"
+F8E7  0401                   FCB 4,1
+F8E9  00001000               FDB $0000,$1000
+F8ED  00000000               FDB $0000,$0000
+F8F1  00                     FCB 0
+F8F2  46443020202020 DRIVES  FCC "FD0     IMG"
+F8FD  00                     FCB 0
+F8FE  46443120202020         FCC "FD1     IMG"
+F909  01                     FCB 1
+F90A  48443020202020         FCC "HD0     IMG"
+F915  02                     FCB 2
+F916  00                     FCB 0
+F917  464D3131202020 N_CFG   FCC "FM11    CFG"
+F922  44495020202020 KEYS    FCC "DIP     "
+F92A  00                     FCB 0
+F92B  4D4F4445202020         FCC "MODE    "
+F933  01                     FCB 1
+F934  4D454D20202020         FCC "MEM     "
+F93C  02                     FCB 2
+F93D  54494D494E4720         FCC "TIMING  "
+F945  03                     FCB 3
+F946  424155445F5253         FCC "BAUD_RS "
+F94E  04                     FCB 4
+F94F  424155445F4B42         FCC "BAUD_KB "
+F957  05                     FCB 5
+F958  44454C20202020         FCC "DEL     "
+F960  06                     FCB 6
+F961  425245414B2020         FCC "BREAK   "
+F969  07                     FCB 7
+F96A  50414345202020         FCC "PACE    "
+F972  08                     FCB 8
+F973  00                     FCB 0
+F974  464D2D3131204C MSG_BANNER  FCZ "FM-11 LOADER v0.1"
+F986  53442043415244 MSG_SDOK    FCZ "SD CARD OK"
+F991  4641543332204F MSG_FATOK   FCZ "FAT32 OK"
+F99A  53442043415244 MSG_SDFAIL  FCZ "SD CARD NOT READY"
+F9AC  4641543332204E MSG_FATFAIL FCZ "FAT32 NOT FOUND"
+F9BC  46494C45204E4F MSG_NOFILE  FCZ "FILE NOT FOUND"
+F9CB  284E4F4E452900 MSG_NONE    FCZ "(NONE)"
+F9D2  57524F4E472053 MSG_SIZE    FCZ "WRONG SIZE"
+F9DD  53442052454144 MSG_SDERR   FCZ "SD READ ERROR"
+F9EB  4352432000     MSG_CRC     FCZ "CRC "
+F9F0  204F4B00       MSG_OK      FCZ " OK"
+F9F4  20284449464645 MSG_DIFF    FCZ " (DIFFERENT)"
+FA01  4E4F5420524541 MSG_NOTREADY FCZ "NOT READY"
+FA0B  465241474D454E MSG_FRAG    FCZ "FRAGMENTED"
+FA16  455854454E5453 MSG_EXT     FCZ "EXTENTS "
+FA1F  20545950452000 MSG_TYPE    FCZ " TYPE "
+FA26  44454641554C54 MSG_DEFAULT FCZ "DEFAULTS"
+FA2F  424F4F54494E47 MSG_BOOT    FCZ "BOOTING"
+FFFE  F000                   FDB RESET
