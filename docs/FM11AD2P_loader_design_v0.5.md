@@ -139,3 +139,9 @@
 - **試験**: `loader/test/run_loader_cache_v0.1.py`（V46）: 20MB の HD0、クラスタ 512B / 4KB で v0.2 と v0.3 を同じ SD イメージで比較。結果（状態・エクステント表・窓・画面）は一致、SD の読み出しは 43,457 → 1,474 回（512B）、5,934 → 687 回（4KB）。結合試験 `rtl/top/test/run_ldr_vl_v0.6.py`（V47）: HD0 入り、クラスタ 4KB で IPL 到達（LDR BOOT PASS、165M クロック）。
 - **残る負荷**: クラスタ 512B では、ローダの 6809 が 4 万回ループするため CPU 時間が約 9 秒（4.2M 命令、シミュレーション）かかる。**SD はクラスタ 4KB 以上で作る**（`mkfs.fat -F 32 -s 8`）。4KB なら約 1 秒（実機では HD0.IMG の行からメモリチェックまで約 3 秒）。`tools/mksd_v0.3.sh` の前提に追記した。
 - **SD の作り方の注意**: 小さい SD は既定のクラスタが 512B になる。必ず `-s 8` 以上を指定する。
+
+## 17. FM11.CFG の FDC_FAST（追記 2026-12-13、ローダ v0.4 / トップ v0.35 / tn20k_top v0.24）
+- キー `FDC_FAST=1`（待ちなし。既定）／`FDC_FAST=0`（実機相当の待ち）。ローダ v0.4 のキー表で、`TIMING`（レジスタ番号 3）を `FDC_FAST` に改名。`$E063` の bit0 が `cfg_flat[24]` → `fdc_fast_eff` → `fdc_mb8877`（v0.5、`FAST` は入力ポート）。
+- 既定値は 1（`ldr_regs` v0.3 のリセット値 `cfg[3] = 1`）。FM11.CFG が無くても、キーが無くても、従来どおり。
+- 検証: Verilator（FDC 単体 31 件、結合 3 通り）と実機（`FDC_FAST=0` で FD 読み込みが遅くなる）。検討書: docs/FM11AD2P_cfg_fdcfast_study_v0.1.md。
+
