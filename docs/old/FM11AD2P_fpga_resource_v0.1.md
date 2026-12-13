@@ -1,7 +1,7 @@
 <!-- FM11AD2P_fpga_resource_v0.1.md  版: 0.1  作成: 2026-12-10  対象: 最新の P&R 結果 build/fm11_tn20k_top0.19duty_core0.28_sd06_20261210（tn20k_top v0.19。bringup_notes によれば main v0.28 / sdram_ctrl v0.6 系）  ライセンス: MIT -->
 # FPGA 資源 実績（Tang Nano 20K、GW2AR-18C）v0.1
 
-設計時の見積りは [FM11AD2P_resource_estimate_v0.1.md](FM11AD2P_resource_estimate_v0.1.md)（台帳 №9）と [FM11AD2P_reduction_design_v0.1.md](FM11AD2P_reduction_design_v0.1.md)（№10）。この文書は **作った結果の実績**（最新ビルドの使用量、版ごとの推移、モジュール別、逼迫している資源）をまとめる。出典は Gowin EDA の配置配線レポート（`build/*.rpt.txt`）と、モジュール単独の合成（`tools/gwsyn_v0.1.sh`）。
+設計時の見積りは [FM11AD2P_resource_estimate_v0.1.md](../FM11AD2P_resource_estimate_v0.1.md)（台帳 №9）と [FM11AD2P_reduction_design_v0.1.md](../FM11AD2P_reduction_design_v0.1.md)（№10）。この文書は **作った結果の実績**（最新ビルドの使用量、版ごとの推移、モジュール別、逼迫している資源）をまとめる。出典は Gowin EDA の配置配線レポート（`build/*.rpt.txt`）と、モジュール単独の合成（`tools/gwsyn_v0.1.sh`）。
 
 ## 1. 要約
 | 資源 | 使用 / 容量 | 利用率 | 状態 |
@@ -97,7 +97,7 @@ Gowin EDA で **モジュールを 1 個ずつ合成**した値（配置配線�
 | トップほか（ブート ROM 4 KB、共有 RAM、ローダ RAM など） | 約 11 | 43 − 32（**内訳は未測定**） |
 
 - 種別: SP 1、SDPB（疑似 2 ポート）27、pROM 11、pROMX9 4。
-- 2 個の CPU が **マイクロ ROM を 1 組ずつ持つ**（7 × 2 = 14）。共有する案（`mc6809u_v0.4`）は、2 ポート読みが BSRAM として複製されて個数が減らなかったので不採用（設計書 [FM11AD2P_subcpu_core_design_v0.2.md](FM11AD2P_subcpu_core_design_v0.2.md) §3）。
+- 2 個の CPU が **マイクロ ROM を 1 組ずつ持つ**（7 × 2 = 14）。共有する案（`mc6809u_v0.4`）は、2 ポート読みが BSRAM として複製されて個数が減らなかったので不採用（設計書 [FM11AD2P_subcpu_core_design_v0.2.md](../FM11AD2P_subcpu_core_design_v0.2.md) §3）。
 
 ## 5. 余裕と見通し
 | 見方 | 内容 |

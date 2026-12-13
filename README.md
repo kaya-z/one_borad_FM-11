@@ -5,13 +5,13 @@
 
 FM-11 AD2+ のメイン CPU 基板、サブ CPU（表示）基板、FDC/DMAC、HDD コントローラ、キーボード、RS232C、漢字 ROM、HDMI 出力までを 1 枚の FPGA に押し込み、F-BASIC と OS-9 を動かすプロジェクトです。
 
-- 実機のような「物理的な古い基板」は要りません。必要なのは FPGA ボード 1 枚と microSD カード、HDMI モニタだけです。
-- ソフトウェアのエミュレータのように PC の上では動きません。**ロジックが実際に 54 MHz で回り、HDMI の信号を直接出します。**
+- 本物の FM-11 本体がなくても動きます。必要なのは FPGA ボード 1 枚と microSD カード、HDMI モニタだけです。
+- ソフトウェアのエミュレータのように PC の上では動きません。**FM-11 の回路を FPGA の中のロジックとして組み、HDMI の信号も FPGA から直接出します。**（システムクロックは 54 MHz で、MC6809 コアの動作周波数ではありません）
 - CPU（MC6809）も自作です。マイクロコード方式の `mc6809u` をメイン用・サブ用に 2 個載せています。
 
 ```
           実機（FM-11）            エミュレータ            ★ このプロジェクト
-  何で動く  古い基板                PC のソフトウェア        FPGA の中のロジック
+  何で動く  本物の FM-11          PC のソフトウェア        FPGA の中のロジック
   CPU       MC6809 チップ           ソフトウェア             自作 mc6809u（RTL）
   ディスク  フロッピー              イメージ・ファイル       microSD の FD/HD イメージ
   表示      専用モニタ              PC のウィンドウ          HDMI 640×480
@@ -23,10 +23,14 @@ FM-11 AD2+ のメイン CPU 基板、サブ CPU（表示）基板、FDC/DMAC、H
 - AD2+ のブート ROM、サブシステム ROM でブートし、F-BASIC が起動する。
 - 日本語表示（漢字 ROM をカードから SDRAM に読み込む）、グラフィック。
 - キー入力: USB シリアルからの文字、矢印、HOME、INS、CLS、PF キー、BREAK（ESC シーケンス / 生コード）。
-- OS-9 の起動（連続 11 回起動して確認）。
-- 1 MB の主記憶（SDRAM）、2HD ディスク・イメージ（SD カード上のファイル）。
+- OS-9 の起動。
+- 1 MB の主記憶（SDRAM）、2HD ディスク・イメージ（SD カード上のファイル）。FD の読み込みは、実機のフロッピー相当の待ち時間をなくした（`FDC_FAST=1`）ので速い。
+- 400 ライン 2 画面の表示（video v0.5。DEMO の 1 画面目を実機で確認）。
+- **Z80 ボード**（Matenro の Z80 を載せた拡張ボード。Z80 の 64KB は 6809 から独立で、窓とメールボックスで触る）。OS-9 のドライバ `xlink`、実行コマンド `xrun`、**CP/M-80 を実行する `cpm`**（Turbo Pascal、Dhrystone も実機で確認）。設計は [docs/FM11AD2P_z80bd_s1_design_v0.1.md](docs/FM11AD2P_z80bd_s1_design_v0.1.md)、[docs/FM11AD2P_z80bd_sw6809_design_v0.2.md](docs/FM11AD2P_z80bd_sw6809_design_v0.2.md)。
+- RS232C ch0（ピン 27/28）: ループバックと外部機器との通信。
+- 2HD ディスク FD1、HD（SD カード上のイメージ）。
 
-未確認: カナ入力、FD1/HD、RS232C の実機での通信、長時間動作、サウンドの実機確認。詳細は [docs/FM11AD2P_bringup_notes_v0.1.md](docs/FM11AD2P_bringup_notes_v0.1.md)。
+未確認: カナ入力、長時間動作、サウンドの実機確認。詳細は [docs/FM11AD2P_bringup_notes_v0.2.md](docs/FM11AD2P_bringup_notes_v0.2.md)。
 
 ## 必要なもの
 
@@ -49,9 +53,22 @@ FM-11 の ROM・ディスク・イメージは著作物のため、**このリ�
 | `ANK.ROM` | ANK フォント |
 | `KANJI.IMG` | 漢字イメージ 256 KB。東雲 16 ドットフォントから生成できる（`tools/mkkanji_v0.1.py`、`third_party/shinonome`）ので、実機の漢字 ROM は不要 |
 | `FD0.IMG` | 2HD ディスク・イメージ（標準 1,021,696 B） |
-| `FM11.CFG` | 任意。DIP スイッチ相当、200/400 ライン |
+| `FM11.CFG` | 任意。DIP スイッチ相当（`DIP`）、200/400 ライン（`MODE`）。効くキーはこの 2 つだけ |
 
-ROM とイメージの作り方・ファイル形式は [docs/FM11AD2P_rom_image_guide_v0.1.md](docs/FM11AD2P_rom_image_guide_v0.1.md) にまとめています。
+ROM とイメージの作り方・ファイル形式は [docs/FM11AD2P_rom_image_guide_v0.3.md](docs/FM11AD2P_rom_image_guide_v0.3.md) にまとめています。
+
+**SD カードのフラグメンテーション**: イメージ・ファイルが SD カード上で断片化している（複数の領域に分かれている）と起動しません。ファイルは連続した領域に置いてください（書き換えを繰り返したカードは、再初期化してから `tools/mksd_v0.3.sh` で書き込み直してください）。
+
+Linux での FAT32 初期化の例（`/dev/sdX` は SD カードのデバイス。**間違えると他のディスクのデータが消える**ので、`lsblk` で容量と名前を必ず確認すること）:
+
+```sh
+lsblk
+sudo umount /dev/sdX1
+sudo parted -s /dev/sdX mklabel msdos mkpart primary fat32 1MiB 100%
+sudo mkfs.vfat -F 32 -n FM11 /dev/sdX1
+```
+
+その後、上の表のファイルを `tools/mksd_v0.3.sh` で書き込む。
 
 ローダ（と `tools/mksd_v0.3.sh`）が ROM の CRC を照合します。EX 用と AD2+ 用は別物なので、取り違えないでください（取り違えると動きません）。
 
@@ -70,7 +87,7 @@ ROM とイメージの作り方・ファイル形式は [docs/FM11AD2P_rom_image
 
 ## LED の見方
 
-ボードの LED は負論理で、点灯が 1 です。実装は `rtl/tn20k/tn20k_top_v0.21.sv`、詳細は [docs/FM11AD2P_bringup_notes_v0.1.md](docs/FM11AD2P_bringup_notes_v0.1.md) の 3.10 節と [docs/FM11AD2P_hw_test_procedure_v0.1.md](docs/FM11AD2P_hw_test_procedure_v0.1.md) の手順 1 を参照してください。
+ボードの LED は負論理で、点灯が 1 です。実装は `rtl/tn20k/tn20k_top_v0.22.sv`、詳細は [docs/FM11AD2P_bringup_notes_v0.2.md](docs/FM11AD2P_bringup_notes_v0.2.md) の 3.10 節と [docs/FM11AD2P_hw_test_procedure_v0.1.md](docs/FM11AD2P_hw_test_procedure_v0.1.md) の手順 1 を参照してください。
 
 **ローダ中（起動直後〜ローダ完了前）**
 
@@ -115,7 +132,7 @@ ROM とイメージの作り方・ファイル形式は [docs/FM11AD2P_rom_image
 
 `rtl/top/test/run_io_top_vl_*.sh` は、先に `tools/as09_v0.1.py` で `subio_v0.1.asm`（`--base 0xC000 --size 16384`）と `mainio_v0.1.asm`（`--base 0x5000 --size 4096`）をアセンブルし、`$FM11_WORK/subio.bin`、`mainio.bin` に置いておく必要があります。
 
-規模の目安: 論理 約 12,800 / 20,736（62%）、BSRAM 41 / 46、システム 54 MHz。
+規模の目安（top v0.22、Z80 ボード込み）: 論理 約 80%（20,736 中）、配置の単位 CLS は 91%、BSRAM 39 / 46、システム 54 MHz（Fmax 63.8 MHz）。詳細は [docs/FM11AD2P_fpga_resource_v0.3.md](docs/FM11AD2P_fpga_resource_v0.3.md)。
 
 ## 構成
 
@@ -127,6 +144,8 @@ rtl/fdc/ dmac/ mdc/ ptm/ io/   FDC(MB8877)・DMAC・HDD(MDC)・PTM(MC6840)・UAR
 rtl/sdram/    SDRAM コントローラとポート調停
 rtl/video/    テキスト/グラフィック描画、DVI(TMDS) エンコード
 rtl/tn20k/    Tang Nano 20K トップとピン/タイミング制約
+rtl/z80/      Z80 ボード（TV80 コアと窓・メールボックス）
+os9/          OS-9 側のソフト（xlink、xrun、cpm、etime、Dhrystone など）
 loader/       起動ローダ（6809 アセンブラ。SD から ROM を読み込む）
 tools/        アセンブラ、SD 書き込み、P&R、図の生成など
 docs/         設計書（文書管理台帳.md が目次）
