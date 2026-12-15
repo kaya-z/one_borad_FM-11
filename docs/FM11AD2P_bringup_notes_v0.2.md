@@ -146,8 +146,8 @@
 |---|---|---|
 | 12-11 | 配置配線しだいで sub が暴走する不具合の原因は BSRAM の同番地同時読み書き。分散 RAM 化で修正 | 修正版は 6/6 成功、修正前は 3/3 失敗。`FM11AD2P_bsram_collision_postmortem_v0.3.md`、`FM11AD2P_sdram_timing_verify_v0.2.md` |
 | 12-11〜12 | sub バス追跡回路 → 二重読み照合 → 追跡を外した v0.14。DEMO の暴走は配置に敏感で、原因は特定できていない | `FM11AD2P_subtrace_design_v0.1.md`、`FM11AD2P_doubleread_design_v0.3.md`。フラッシュは sub v0.14、配置 1 |
-| 12-12 | Z80 ボード（Matenro 方式、案 Z2）S1〜S4。実機で `Z80 1  66  66  13`。400 ライン 2 画面（video v0.5） | `FM11AD2P_z80bd_*`、資源は `FM11AD2P_fpga_resource_v0.3.md` |
-| 12-12 | 6809 側ソフト（OS-9 L2）: xlink、xrun、cpm（CP/M-80）、etime、Dhrystone を実機で確認。Turbo Pascal も動作 | `FM11AD2P_z80bd_sw6809_design_v0.2.md`、ソースコード台帳 R44〜R49 |
+| 12-12 | Z80 ボード（Matenro 方式、案 Z2）S1〜S4。実機で `Z80 1  66  66  13`。400 ライン 2 画面（video v0.5） | `FM11AD2P_z80bd_*`、資源は `FM11AD2P_fpga_resource_v0.4.md` |
+| 12-12 | 6809 側ソフト（OS-9 L2）: xlink、xrun、cpm（CP/M-80）、etime、Dhrystone を実機で確認。Turbo Pascal も動作 | `FM11AD2P_z80bd_sw6809_design_v0.4.md`、ソースコード台帳 R44〜R49 |
 | 12-13 | F-BASIC DEMO「売上伝票」の日付に `(財)` が出た。原因は SD の KANJI.IMG の第一水準が FM-11 の ROM でなかったこと（RTL の不具合ではない）。第一水準はエミュレータの KanRom.h（FM-11 の ROM）から作り直した | `FM11AD2P_rom_image_guide_v0.3.md` §3。実機とエミュレータで表示が違うときは、まず SD の ROM イメージを比べる |
 | 12-13 | **`FDC_FAST=1`**（tn20k_top v0.22）。FDC の待ち時間（ステップ、ヘッドロード、回転待ち、バイト間隔）をなくした。実機で FD の読み込みが速くなり、DEMO が 2〜3 周、エラーなし | ソースコード台帳 R50。**v0.21 までは `FDC_FAST=0`（実機相当の待ち）だった**。CFG からは変えられない（`FM11AD2P_loader_design_v0.4.md` §15） |
 | 12-13 | RS232C ch0（ピン 27/28 を短絡）のループバック: F-BASIC から A3 を送り、A3 を受信。RxRDY のビットが F-BASIC の側で先に読まれて 0 に見えることがある（データで判定する） | ソースコード台帳 V43・V45。Verilator の試験あり |

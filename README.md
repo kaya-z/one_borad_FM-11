@@ -26,7 +26,9 @@ FM-11 AD2+ のメイン CPU 基板、サブ CPU（表示）基板、FDC/DMAC、H
 - OS-9 の起動。
 - 1 MB の主記憶（SDRAM）、2HD ディスク・イメージ（SD カード上のファイル）。FD の読み込みは、実機のフロッピー相当の待ち時間をなくした（`FDC_FAST=1`）ので速い。
 - 400 ライン 2 画面の表示（video v0.5。DEMO の 1 画面目を実機で確認）。
-- **Z80 ボード**（Matenro の Z80 を載せた拡張ボード。Z80 の 64KB は 6809 から独立で、窓とメールボックスで触る）。OS-9 のドライバ `xlink`、実行コマンド `xrun`、**CP/M-80 を実行する `cpm`**（Turbo Pascal、Dhrystone も実機で確認）。設計は [docs/FM11AD2P_z80bd_s1_design_v0.1.md](docs/FM11AD2P_z80bd_s1_design_v0.1.md)、[docs/FM11AD2P_z80bd_sw6809_design_v0.2.md](docs/FM11AD2P_z80bd_sw6809_design_v0.2.md)。
+- **Z80 ボード**（Matenro の Z80 を載せた拡張ボード。Z80 の 64KB は 6809 から独立で、窓とメールボックスで触る）。OS-9 のドライバ `xlink`、実行コマンド `xrun`、**CP/M-80 を実行する `cpm`**（Turbo Pascal、Dhrystone も実機で確認）。設計は [docs/FM11AD2P_z80bd_s1_design_v0.1.md](docs/FM11AD2P_z80bd_s1_design_v0.1.md)、[docs/FM11AD2P_z80bd_sw6809_design_v0.4.md](docs/FM11AD2P_z80bd_sw6809_design_v0.4.md)。
+- **CP/M のディスク・イメージ**: FM-11 の CP/M 2D イメージ（327,680 B）を FD1 の OS-9 ファイルとして置き、`cpm -i=B:/d1/X.IMG`（読み出し）、`cpm -w -i=B:/d1/X.IMG`（書き込み）で B: などのドライブにできる。PIP で OS-9 と CP/M のイメージの間を複写でき、実機で全バイト一致を確認（設計: [docs/FM11AD2P_cpm_fd1_image_study_v0.3.md](docs/FM11AD2P_cpm_fd1_image_study_v0.3.md)）。`os9/mkstd_os9_v0.1.sh` で、測定ツール（etime・cpubusy・race・duo・dhry ほか）入りの OS-9 標準ディスクを作れる。
+- **速度**（実機、v0.37）: 6809 はメイン・バス FSM の修正（v0.36）とメモリー・サイクル短縮（v0.37）で、OS-9 の Dhrystone 203 回/s、race 6809 26.9 s（v0.35 の 46.8 s から約 1.7 倍）。Z80 側は v0.35 から約 6% 遅い（SDRAM の優先順位による。[docs/FM11AD2P_z80_slowdown_study_v0.2.md](docs/FM11AD2P_z80_slowdown_study_v0.2.md)）。
 - RS232C ch0（ピン 27/28）: ループバックと外部機器との通信。
 - 2HD ディスク FD1、HD（SD カード上のイメージ）。
 
@@ -83,11 +85,11 @@ sudo mkfs.vfat -F 32 -n FM11 /dev/sdX1
 3. HDMI をつなぐ。ローダ画面で SD カードと ROM の確認が出たのち、FM-11 のブート画面になる。
 4. キーはボードの USB-UART（BL616。Linux では `/dev/serial/by-id/` の `if01`）に 115200 8N1 で送る。`tools/sendkey_v0.1.sh` で矢印や PF キーも送れる。
 
-詳しい手順と確認項目は [docs/FM11AD2P_hw_test_procedure_v0.1.md](docs/FM11AD2P_hw_test_procedure_v0.1.md)。
+詳しい手順と確認項目は [docs/FM11AD2P_hw_test_procedure_v0.2.md](docs/FM11AD2P_hw_test_procedure_v0.2.md)（現行の実機環境、UART での画面読み取り、OS-9 標準ディスクを含む）。
 
 ## LED の見方
 
-ボードの LED は負論理で、点灯が 1 です。実装は `rtl/tn20k/tn20k_top_v0.22.sv`、詳細は [docs/FM11AD2P_bringup_notes_v0.2.md](docs/FM11AD2P_bringup_notes_v0.2.md) の 3.10 節と [docs/FM11AD2P_hw_test_procedure_v0.1.md](docs/FM11AD2P_hw_test_procedure_v0.1.md) の手順 1 を参照してください。
+ボードの LED は負論理で、点灯が 1 です。実装は `rtl/tn20k/tn20k_top_v0.24.sv`、詳細は [docs/FM11AD2P_bringup_notes_v0.2.md](docs/FM11AD2P_bringup_notes_v0.2.md) の 3.10 節と [docs/FM11AD2P_hw_test_procedure_v0.2.md](docs/FM11AD2P_hw_test_procedure_v0.2.md) の手順 1 を参照してください。
 
 **ローダ中（起動直後〜ローダ完了前）**
 
@@ -132,7 +134,7 @@ sudo mkfs.vfat -F 32 -n FM11 /dev/sdX1
 
 `rtl/top/test/run_io_top_vl_*.sh` は、先に `tools/as09_v0.1.py` で `subio_v0.1.asm`（`--base 0xC000 --size 16384`）と `mainio_v0.1.asm`（`--base 0x5000 --size 4096`）をアセンブルし、`$FM11_WORK/subio.bin`、`mainio.bin` に置いておく必要があります。
 
-規模の目安（top v0.22、Z80 ボード込み）: 論理 約 80%（20,736 中）、配置の単位 CLS は 91%、BSRAM 39 / 46、システム 54 MHz（Fmax 63.8 MHz）。詳細は [docs/FM11AD2P_fpga_resource_v0.3.md](docs/FM11AD2P_fpga_resource_v0.3.md)。
+規模の目安（top v0.24・main_top v0.37、Z80 ボード込み）: 論理 83%（17,162 / 20,736）、BSRAM 39 / 46、システム 54 MHz（Fmax 59.0 MHz、違反 0）。配置の単位 CLS は最後に測った top v0.21 で 91%（v0.37 は未記録）。詳細は [docs/FM11AD2P_fpga_resource_v0.4.md](docs/FM11AD2P_fpga_resource_v0.4.md)。
 
 ## 構成
 
