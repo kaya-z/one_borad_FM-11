@@ -9,7 +9,7 @@
 |---|---|
 | ビット・ストリーム | `build/fm11_tn20k_top0.4_core0.16_20261207.fs`（SRAM/フラッシュ共通の Gowin 形式）、同 `.bin`（参考。使わない見込み）。論理 11,904、BSRAM 41/46、sys54 Fmax 60.531 MHz。SHA-256（.fs）= cdf9b67b…89d8bf2、（.bin）= be13cbb9…c9447。P&R レポート: 同名 `.rpt.txt` |
 | SD カード | SDHC/SDXC（SDSC は不可）、FAT32、**空に初期化**。内容は `sdcard/`（BOOT.ROM、SUBSYSE.ROM、SUBSYS.ROM、KANJI.IMG、ANK.ROM、FD0.IMG、FM11.CFG）。`sdcard/` は実機 ROM を含むので**公開しない** |
-| SD 書き込み | `tools/mksd_v0.1.sh <カードのマウント・ポイント>`（vfat・空・ROM の CRC を確認してから書く。デバイス・ファイルには書かない） |
+| SD 書き込み | `tools/mksd_v0.4.sh <カードのマウント・ポイント>`（vfat・空・ROM の CRC を確認してから書く。デバイス・ファイルには書かない） |
 | 書き込みツール | `openFPGALoader` v0.10.0（手元の版。`-b` なしで書く。§6）。ケーブルの BL616 は USB（キーボードにも使う UART と同じ USB-C） |
 | HDMI モニタ | 640×480@60 を受けるもの（pclk 25.2 MHz） |
 | キーボード | ホストの端末ソフトから BL616 の USB シリアル（115200 8N1）へ送る。raw モード、ソフトウェア・フロー制御は切る |
@@ -17,7 +17,7 @@
 
 ## 2. SD カードの作り方
 1. カードを FAT32 で初期化（空にする）。例（デバイス名は必ず自分で確認）: `sudo mkfs.vfat -F 32 /dev/sdX1`。**デバイス名を間違えるとデータが消える**。ここは手作業で。
-2. マウントして `tools/mksd_v0.1.sh /mnt/…`。「OK」が 7 行出ること。
+2. マウントして `tools/mksd_v0.4.sh /mnt/…`。「OK」が 7 行出ること。
 3. アンマウントしてから抜く。
 
 FM11.CFG（任意。無ければ既定 DIP = `$BF`、MODE = 0）: `DIP=$BF`（ブート順/ドライブ）、`MODE=0`（200 ライン。1 = 400 ライン）。
